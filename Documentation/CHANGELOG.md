@@ -6,8 +6,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
-- Experimental authenticator management through `WebAuthnApi.OpenAuthenticatorManagementSession`, including resident credentials, PINs and policy, authenticator configuration, supported transports, and serialized large-blob stores.
-- PowerShell authenticator management cmdlets.
+- Experimental authenticator management through `WebAuthnApi.OpenAuthenticatorManagementSession`, including resident credentials, PINs and policy, authenticator configuration, supported transports, serialized large-blob stores, fingerprint enrollment and removal, and factory reset.
+- PowerShell authenticator management cmdlets, including `Add-PasskeyAuthenticatorFingerprint`, `Clear-PasskeyAuthenticatorFingerprint`, and `Reset-PasskeyAuthenticator`.
 
 ### Fixed
 

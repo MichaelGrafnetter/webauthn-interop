@@ -10,7 +10,7 @@ namespace DSInternals.Win32.WebAuthn.Interop
     internal struct ManagementContextV1
     {
         /// <summary>Private context layout version, independent of the public WebAuthn API version.</summary>
-        internal uint Version;
+        internal ManagementContextVersion Version;
 
         /// <summary>Borrowed opaque context pointer owned by the outer management handle.</summary>
         internal IntPtr InternalContext;

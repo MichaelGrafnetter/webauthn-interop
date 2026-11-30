@@ -10,33 +10,39 @@ namespace DSInternals.Win32.WebAuthn.Interop
         /// <summary>Creates an empty owning context handle for native selection output.</summary>
         public ManagementContextSafeHandle() : base(true) { }
 
-        /// <summary>Copies the versioned context into an independent managed capability snapshot.</summary>
-        /// <remarks>The caller must serialize this read with native context refreshes.</remarks>
-        /// <returns>A snapshot preserving unreported policy values as null.</returns>
-        internal AuthenticatorManagementCapabilities ToManaged() => this.Read(pointer =>
+        /// <summary>Copies the versioned context into an independent managed snapshot, including the selected device identity.</summary>
+        /// <remarks>
+        /// The caller must serialize this read with native context refreshes. The device identity is recovered
+        /// best-effort by chasing undocumented inner pointers, so any inconsistency leaves those fields null, never a throw.
+        /// </remarks>
+        /// <returns>A snapshot preserving unreported policy values, and an unrecoverable device identity, as null.</returns>
+        internal ManagementContext ToManaged() => this.Read(pointer =>
         {
-            uint version = unchecked((uint)Marshal.ReadInt32(pointer));
-            if (version != 1 && version != 2)
+            // The context begins with a DWORD version. Marshal has no ReadUInt32, so read the 32 bits and reinterpret
+            // them as the unsigned version the native layout uses.
+            var version = (ManagementContextVersion)unchecked((uint)Marshal.ReadInt32(pointer));
+            int sourceStructSize = version switch
             {
-                throw new NotSupportedException($"Private management context version {version} is unsupported.");
-            }
-
-            var prefix = Marshal.PtrToStructure<ManagementContextV1>(pointer);
-            var result = new AuthenticatorManagementCapabilities
-            {
-                ContextVersion = version,
-                Transport = prefix.Transport,
-                PinState = prefix.PinState,
-                PinRetries = prefix.PinRetries,
-                FingerprintState = prefix.FingerprintState,
-                FingerprintKind = prefix.FingerprintKind,
-                MaximumFingerprintCaptureSamples = prefix.MaximumFingerprintCaptureSamples,
-                CredentialManagementState = prefix.CredentialManagementState
+                ManagementContextVersion.Version1 => ManagementContextV2.Version1Size,
+                ManagementContextVersion.Version2 => Marshal.SizeOf<ManagementContextV2>(),
+                _ => throw new NotSupportedException($"Private management context version {(uint)version} is unsupported.")
             };
-            if (version == 2)
+
+            // A version-1 context is zero-extended into the version-2 layout; the version-2 nullable getters then report
+            // the absent policy and storage tail as null, so both versions are read uniformly.
+            var context = VersionedStructMarshaler.PtrToStructure<ManagementContextV2>(pointer, sourceStructSize)!;
+
+            var result = new ManagementContext
             {
-                var context = Marshal.PtrToStructure<ManagementContextV2>(pointer);
-                result.PinPolicy = new AuthenticatorPinPolicy
+                ContextVersion = context.Version,
+                Transport = context.Transport,
+                PinState = context.PinState,
+                PinRetries = context.PinRetries,
+                FingerprintState = context.FingerprintState,
+                FingerprintKind = context.FingerprintKind,
+                MaximumFingerprintCaptureSamples = context.MaximumFingerprintCaptureSamples,
+                CredentialManagementState = context.CredentialManagementState,
+                PinPolicy = new AuthenticatorPinPolicy
                 {
                     AuthenticatorConfigSupported = context.AuthenticatorConfig,
                     EnterpriseAttestationEnabled = context.EnterpriseAttestation,
@@ -46,10 +52,29 @@ namespace DSInternals.Win32.WebAuthn.Interop
                     SetMinPinLengthSupported = context.SetMinPinLength,
                     MaximumRpIds = context.MaximumRpIds,
                     MaximumLargeBlobBytes = context.MaximumLargeBlobBytes
-                };
-                result.MaximumMessageSize = context.MaximumMessageSize;
-                result.RemainingDiscoverableCredentials = context.RemainingCredentials;
+                },
+                MaximumMessageSize = context.MaximumMessageSize,
+                RemainingDiscoverableCredentials = context.RemainingCredentials
+            };
+
+            // Recover the selected device identity from the inner, unversioned context two pointer hops deeper. The walk
+            // is defensive: the borrowed pointer is range-checked and the inner block's format marker is validated (by
+            // ManagementInternalContext.SelectedDevice) before any field is read, so anything unexpected leaves the
+            // identity fields null. These layouts are undocumented, so the identity is diagnostic only.
+            if (context.InternalContext.IsPlausibleHeapPointer())
+            {
+                var inner = Marshal.PtrToStructure<ManagementInternalContext>(context.InternalContext);
+                ManagementSelectedDevice? device = inner.SelectedDevice;
+                if (device is not null &&
+                    (device.ProviderType is not null || device.ProviderName is not null || device.DevicePath is not null))
+                {
+                    result.ProviderType = device.ProviderType;
+                    result.ProviderName = device.ProviderName;
+                    result.DevicePath = device.DevicePath;
+                    result.TransactionId = inner.TransactionId;
+                }
             }
+
             return result;
         });
 

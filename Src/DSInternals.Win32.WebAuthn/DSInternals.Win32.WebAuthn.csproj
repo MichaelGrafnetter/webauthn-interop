@@ -36,6 +36,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <PackageReference Include="Microsoft.Identity.Client" />
     <PackageReference Include="Microsoft.NET.ILLink.Tasks" />
     <PackageReference Include="Microsoft.Windows.CsWin32">
@@ -47,6 +48,9 @@
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" />
     <PackageReference Include="System.Text.Json" />
     <PackageReference Include="Microsoft.Bcl.Memory" />
+    <PackageReference Include="HidSharp" />
+    <PackageReference Include="PCSC" />
+    <PackageReference Include="PCSC.Iso7816" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' != 'net48'">

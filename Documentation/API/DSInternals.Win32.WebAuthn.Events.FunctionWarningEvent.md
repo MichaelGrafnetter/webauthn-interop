@@ -36,6 +36,7 @@ public sealed class FunctionWarningEvent : WebAuthnEvent
 ## Remarks
 
 <p>Sample event data:</p>
+
 <pre><code class="lang-csharp">&lt;EventData&gt;
   &lt;Data Name="Function"&gt;HidSilentGetAssertion&lt;/Data&gt;
   &lt;Data Name="Location"&gt;SendRequest&lt;/Data&gt;

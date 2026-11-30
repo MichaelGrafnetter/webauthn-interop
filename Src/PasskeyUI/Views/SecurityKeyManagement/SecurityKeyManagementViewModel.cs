@@ -100,8 +100,8 @@ internal sealed class SecurityKeyManagementViewModel : BindableBase, IAsyncDispo
         private set => SetProperty(ref field, value);
     } = "No security key selected.";
 
-    /// <summary>Last copied native capability and policy snapshot.</summary>
-    public AuthenticatorManagementCapabilities? Capabilities
+    /// <summary>The selected authenticator's context snapshot (identity, capabilities, and policy).</summary>
+    public ManagementContext? Capabilities
     {
         get;
         private set
@@ -161,7 +161,7 @@ internal sealed class SecurityKeyManagementViewModel : BindableBase, IAsyncDispo
         }
         var session = RequireSession();
         var result = await WithTouchAsync(() => session.SetPinAsync(pin, token), token);
-        Capabilities = session.GetCapabilities(token);
+        Capabilities = session.Context;
         ReportResult(FormatPinResult(result, null));
     });
 
@@ -170,10 +170,10 @@ internal sealed class SecurityKeyManagementViewModel : BindableBase, IAsyncDispo
     public Task ChangePinAsync() => RunAsync(async token =>
     {
         var session = RequireSession();
-        if (await PromptForPinChangeAsync(session.GetCapabilities(token).PinRetries,
+        if (await PromptForPinChangeAsync(session.Context.PinRetries,
             input => WithTouchAsync(() => session.ChangePinAsync(input.CurrentPin, input.NewPin, token), token), token))
         {
-            Capabilities = session.GetCapabilities(token);
+            Capabilities = session.Context;
             ReportResult("PIN change completed.");
         }
     });
@@ -217,7 +217,7 @@ internal sealed class SecurityKeyManagementViewModel : BindableBase, IAsyncDispo
     /// <param name="token">Operation cancellation token.</param>
     /// <returns>True when authentication returns without a PIN diagnostic; false after cancellation or a reported diagnostic.</returns>
     private Task<bool> AuthenticateRoamingSessionAsync(AuthenticatorManagementSession session, CancellationToken token) =>
-        PromptForPinAsync(session.GetCapabilities(token).PinRetries,
+        PromptForPinAsync(session.Context.PinRetries,
             pin => session.AuthenticatePinAsync(pin, token), token);
 
     /// <summary>Repeats PIN entry only after an explicit rejection, never automatically resubmitting a PIN.</summary>
@@ -360,7 +360,7 @@ internal sealed class SecurityKeyManagementViewModel : BindableBase, IAsyncDispo
         AuthenticatorManagementSession? session = await SelectRoamingSessionAsync(token);
         try
         {
-            Capabilities = session.GetCapabilities(token);
+            Capabilities = session.Context;
             _session = session;
             session = null;
             Status = "Security key information read. No PIN has been submitted.";
@@ -411,7 +411,7 @@ internal sealed class SecurityKeyManagementViewModel : BindableBase, IAsyncDispo
     private Task SetPinPolicyAsync() => RunAsync(async token =>
     {
         var session = RequireSession();
-        var policy = session.GetPinPolicy(token);
+        var policy = session.Context.PinPolicy;
         var input = _interaction.RequestPinPolicyChange(policy.MinimumPinLength, policy.ForcePinChangeRequired,
             policy.MaximumRpIds, token);
         if (input == null)
@@ -425,7 +425,7 @@ internal sealed class SecurityKeyManagementViewModel : BindableBase, IAsyncDispo
         }
         await WithTouchAsync(() => session.SetPinPolicyAsync(input.MinimumPinLength, input.ForcePinChange == true,
             input.RelyingPartyIds, token), token);
-        Capabilities = session.GetCapabilities(token);
+        Capabilities = session.Context;
         ReportResult("PIN policy request completed. Read security key info again to reload.");
     });
 
@@ -450,7 +450,7 @@ internal sealed class SecurityKeyManagementViewModel : BindableBase, IAsyncDispo
             return;
         }
         await WithTouchAsync(() => session.SetAlwaysUvAsync(enabled, token), token);
-        Capabilities = session.GetCapabilities(token);
+        Capabilities = session.Context;
         ReportResult("User-verification request completed. Read security key info again to reload.");
     });
 
@@ -470,7 +470,7 @@ internal sealed class SecurityKeyManagementViewModel : BindableBase, IAsyncDispo
             return;
         }
         await WithTouchAsync(() => session.EnableEnterpriseAttestationAsync(token), token);
-        Capabilities = session.GetCapabilities(token);
+        Capabilities = session.Context;
         ReportResult("Enterprise attestation request completed. Read security key info again to reload.");
     });
 

@@ -122,6 +122,6 @@ This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable
 ## OUTPUTS
 
 ## NOTES
-High-impact confirmation is enabled by default.
+A progress bar is displayed if the authenticator waits for a touch.
 
 ## RELATED LINKS

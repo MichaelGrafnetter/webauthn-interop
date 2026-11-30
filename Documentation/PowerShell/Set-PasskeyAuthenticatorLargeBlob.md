@@ -92,6 +92,6 @@ This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable
 ## OUTPUTS
 
 ## NOTES
-This destructive operation uses high-impact confirmation by default. Authenticate explicitly beforehand if required.
+This destructive operation replaces the whole store. Authenticate explicitly beforehand if required.
 
 ## RELATED LINKS

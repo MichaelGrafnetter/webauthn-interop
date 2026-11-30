@@ -21,20 +21,20 @@ LONG DESCRIPTION
     requires local administrator rights and uses undocumented Windows APIs
     that may change with Windows updates. Authenticate
     explicitly before operations that require a PIN, and close sessions
-    created with Open-PasskeyAuthenticatorSession when finished.
+    created with New-PasskeyAuthenticatorSession when finished.
 
 EXAMPLES
     Connect-MgGraph -Scopes 'UserAuthMethod-Passkey.ReadWrite.All'
     Register-Passkey -UserId 'AdeleV@contoso.com' -DisplayName 'YubiKey 5 Nano'
 
-    $session = Open-PasskeyAuthenticatorSession
+    $session = New-PasskeyAuthenticatorSession
     try {
         Get-PasskeyAuthenticatorCapabilities -Session $session
         Unlock-PasskeyAuthenticatorSession -Session $session -Pin (Read-Host 'PIN' -AsSecureString)
         Get-PasskeySecurityKey -Session $session
     }
     finally {
-        Close-PasskeyAuthenticatorSession -Session $session
+        Remove-PasskeyAuthenticatorSession -Session $session
     }
 
 SEE ALSO

@@ -125,8 +125,8 @@ FunctionsToExport = @(
     'Remove-PasskeyWindowsHello',
     'New-PasskeyRandomChallenge',
     'Get-PasskeyCreationOptions',
-    'Open-PasskeyAuthenticatorSession',
-    'Close-PasskeyAuthenticatorSession',
+    'New-PasskeyAuthenticatorSession',
+    'Remove-PasskeyAuthenticatorSession',
     'Unlock-PasskeyAuthenticatorSession',
     'Get-PasskeySupportedTransport',
     'Get-PasskeyAuthenticatorCapabilities',
@@ -137,7 +137,10 @@ FunctionsToExport = @(
     'Set-PasskeyAuthenticatorPinPolicy',
     'Set-PasskeyAuthenticatorConfiguration',
     'Get-PasskeyAuthenticatorLargeBlob',
-    'Set-PasskeyAuthenticatorLargeBlob'
+    'Set-PasskeyAuthenticatorLargeBlob',
+    'Add-PasskeyAuthenticatorFingerprint',
+    'Clear-PasskeyAuthenticatorFingerprint',
+    'Reset-PasskeyAuthenticator'
 )
 
 # Cmdlets to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no cmdlets to export.
@@ -147,7 +150,7 @@ CmdletsToExport = @()
 VariablesToExport = @()
 
 # Aliases to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no aliases to export.
-AliasesToExport = @('Get-EntraPasskeyRegistrationOptions','Get-PasskeyRegistrationOptions','Register-Passkey','Register-MgUserAuthenticationFido2Method','Get-PasskeyAuthenticator','GetPasskeyWindowsHelloAuthenticator')
+AliasesToExport = @('Get-EntraPasskeyRegistrationOptions','Get-PasskeyRegistrationOptions','Register-Passkey','Register-MgUserAuthenticationFido2Method','Get-PasskeyAuthenticator','Get-PasskeyWindowsHelloAuthenticator','Open-PasskeyAuthenticatorSession','Close-PasskeyAuthenticatorSession')
 
 # DSC resources to export from this module
 # DscResourcesToExport = @()

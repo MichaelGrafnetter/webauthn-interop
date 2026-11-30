@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Runtime.InteropServices;
 using System.Security;
+using DSInternals.Win32.WebAuthn.FIDO;
 using Microsoft.Win32.SafeHandles;
 using Windows.Win32.Foundation;
 
@@ -314,5 +315,43 @@ namespace DSInternals.Win32.WebAuthn.Interop
             ArgumentNullException.ThrowIfNull(data);
             return CtapManageSetLargeBlobs(cancel, context, checked((uint)data.Length), data);
         }
+
+        /// <summary>Submits one fingerprint enrollment sample and refreshes the selected context.</summary>
+        /// <param name="cancel">Borrowed cancellation event.</param>
+        /// <param name="context">Selected context, retained and serialized by the caller.</param>
+        /// <param name="beginNewEnrollment">True starts a new enrollment; false captures the next sample of the enrollment in progress.</param>
+        /// <param name="timeoutMilliseconds">Per-sample capture timeout; zero requests the native default (20000 ms).</param>
+        /// <param name="lastSampleStatus">Receives the CTAP2 last enroll sample status, or <see cref="FingerprintEnrollmentSampleStatus.None"/> when none was reported.</param>
+        /// <param name="remainingSamples">Receives the number of additional good samples required to finish enrollment.</param>
+        /// <returns>The native HRESULT; enrollment completes when it succeeds and no samples remain.</returns>
+        [DllImport(WebAuthn, EntryPoint = "WebAuthNCtapManageEnrollFingerprint", ExactSpelling = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        internal static extern HRESULT CtapManageEnrollFingerprint(SafeWaitHandle cancel, ManagementContextSafeHandle context,
+            [MarshalAs(UnmanagedType.Bool)] bool beginNewEnrollment, uint timeoutMilliseconds,
+            out FingerprintEnrollmentSampleStatus lastSampleStatus, out uint remainingSamples);
+
+        /// <summary>Cancels the fingerprint enrollment in progress on the selected authenticator.</summary>
+        /// <param name="cancel">Borrowed cancellation event.</param>
+        /// <param name="context">Selected context, retained and serialized by the caller.</param>
+        /// <returns>The native HRESULT; succeeds with no effect when no enrollment is in progress.</returns>
+        [DllImport(WebAuthn, EntryPoint = "WebAuthNCtapManageCancelEnrollFingerprint", ExactSpelling = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        internal static extern HRESULT CtapManageCancelEnrollFingerprint(SafeWaitHandle cancel, ManagementContextSafeHandle context);
+
+        /// <summary>Removes every enrolled fingerprint template and refreshes the selected context.</summary>
+        /// <param name="cancel">Borrowed cancellation event.</param>
+        /// <param name="context">Selected context, retained and serialized by the caller.</param>
+        /// <returns>The native HRESULT; failure can follow a partial removal.</returns>
+        [DllImport(WebAuthn, EntryPoint = "WebAuthNCtapManageRemoveFingerprints", ExactSpelling = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        internal static extern HRESULT CtapManageRemoveFingerprints(SafeWaitHandle cancel, ManagementContextSafeHandle context);
+
+        /// <summary>Factory-resets the selected authenticator and refreshes the context by reselecting the device.</summary>
+        /// <param name="cancel">Borrowed cancellation event.</param>
+        /// <param name="context">Selected context, retained and serialized by the caller.</param>
+        /// <returns>The native HRESULT. The user may be required to remove and reinsert the authenticator; Windows retries HID reselection.</returns>
+        [DllImport(WebAuthn, EntryPoint = "WebAuthNCtapManageResetDevice", ExactSpelling = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        internal static extern HRESULT CtapManageResetDevice(SafeWaitHandle cancel, ManagementContextSafeHandle context);
     }
 }

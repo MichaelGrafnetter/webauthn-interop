@@ -41,6 +41,7 @@ public class CtapCommandStartedEvent : WebAuthnEvent
 ## Remarks
 
 <p>Sample event data:</p>
+
 <pre><code class="lang-csharp">&lt;EventData&gt;
   &lt;Data Name="Command"&gt;GetAllPlatformCredentials&lt;/Data&gt;
   &lt;Data Name="TransactionId"&gt;{7177835f-89f9-4689-a7e9-839e62ce40bd}&lt;/Data&gt;
@@ -51,6 +52,7 @@ public class CtapCommandStartedEvent : WebAuthnEvent
   &lt;Data Name="RequestLength"&gt;201&lt;/Data&gt;
   &lt;Data Name="Request"&gt;A967636F6D6D616E...&lt;/Data&gt;
 &lt;/EventData&gt;</code></pre>
+
 <p>Known command names: MakeCredential, GetAssertion, GetAllPlatformCredentials,
 GetAuthenticatorList, GetPluginAuthenticatorList, CreateTicket, UpdatePluginAuthenticator,
 AddPluginAuthenticatorCredentials, RemoveAllPluginAuthenticatorCredentials, WebAuthN, command.</p>

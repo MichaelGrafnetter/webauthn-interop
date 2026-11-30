@@ -1,11 +1,11 @@
 ---
 external help file: DSInternals.Passkeys.Core.psm1-help.xml
 Module Name: DSInternals.Passkeys
-online version: https://github.com/MichaelGrafnetter/webauthn-interop/tree/main/Documentation/PowerShell/Close-PasskeyAuthenticatorSession.md
+online version: https://github.com/MichaelGrafnetter/webauthn-interop/tree/main/Documentation/PowerShell/Remove-PasskeyAuthenticatorSession.md
 schema: 2.0.0
 ---
 
-# Close-PasskeyAuthenticatorSession
+# Remove-PasskeyAuthenticatorSession
 
 ## SYNOPSIS
 Disposes an authenticator management session.
@@ -13,23 +13,23 @@ Disposes an authenticator management session.
 ## SYNTAX
 
 ```
-Close-PasskeyAuthenticatorSession [-Session] <AuthenticatorManagementSession> [<CommonParameters>]
+Remove-PasskeyAuthenticatorSession [-Session] <AuthenticatorManagementSession> [<CommonParameters>]
 ```
 
 ## DESCRIPTION
-Releases the selected authenticator session. Use `finally` to ensure the session is closed. Snapshot and credential data already returned by the session remains independent of the disposed native resources.
+Releases the selected authenticator session. Use `finally` to ensure the session is closed. Snapshot and credential data already returned by the session remains independent of the disposed native resources. This command is also available under the `Close-PasskeyAuthenticatorSession` alias.
 
 ## EXAMPLES
 
 ### EXAMPLE 1
 ```powershell
-Close-PasskeyAuthenticatorSession -Session $session
+Remove-PasskeyAuthenticatorSession -Session $session
 ```
 
 ## PARAMETERS
 
 ### -Session
-Session returned by `Open-PasskeyAuthenticatorSession`.
+Session returned by `New-PasskeyAuthenticatorSession`.
 
 ```yaml
 Type: AuthenticatorManagementSession
@@ -53,3 +53,5 @@ This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable
 ## NOTES
 
 ## RELATED LINKS
+
+[New-PasskeyAuthenticatorSession](New-PasskeyAuthenticatorSession.md)

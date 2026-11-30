@@ -36,6 +36,7 @@ public sealed class MakeCredentialRequestEvent : WebAuthnEvent
 ## Remarks
 
 <p>Sample event data:</p>
+
 <pre><code class="lang-csharp">&lt;EventData&gt;
   &lt;Data Name="TransactionId"&gt;{aabbccdd-1234-5678-9abc-def012345678}&lt;/Data&gt;
   &lt;Data Name="RpId"&gt;login.microsoft.com&lt;/Data&gt;

@@ -298,14 +298,63 @@
     </View>
 
     <View>
-      <Name>DSInternals.Win32.WebAuthn.AuthenticatorManagementCapabilities.ListView</Name>
+      <Name>DSInternals.Win32.WebAuthn.DiscoverableCredentialDetails.ListView</Name>
       <ViewSelectedBy>
-        <TypeName>DSInternals.Win32.WebAuthn.AuthenticatorManagementCapabilities</TypeName>
+        <TypeName>DSInternals.Win32.WebAuthn.DiscoverableCredentialDetails</TypeName>
       </ViewSelectedBy>
       <ListControl>
         <ListEntries>
           <ListEntry><ListItems>
-            <ListItem><PropertyName>ContextVersion</PropertyName></ListItem>
+            <ListItem><Label>CredentialId</Label><ScriptBlock>[System.Buffers.Text.Base64Url]::EncodeToString($PSItem.CredentialId)</ScriptBlock></ListItem>
+            <ListItem><PropertyName>RelyingPartyId</PropertyName></ListItem>
+            <ListItem><PropertyName>UserName</PropertyName></ListItem>
+            <ListItem><PropertyName>UserDisplayName</PropertyName></ListItem>
+            <ListItem><Label>UserId</Label><ScriptBlock>if ($null -ne $PSItem.UserId) { [System.Buffers.Text.Base64Url]::EncodeToString($PSItem.UserId) }</ScriptBlock></ListItem>
+            <ListItem><PropertyName>CoseAlgorithm</PropertyName></ListItem>
+            <ListItem><PropertyName>CoseAlgorithmName</PropertyName></ListItem>
+            <ListItem><PropertyName>IsResidentCredential</PropertyName></ListItem>
+            <ListItem><PropertyName>IsCredentialProtectionOptional</PropertyName></ListItem>
+            <ListItem><Label>LargeBlobKey</Label><ScriptBlock>if ($null -ne $PSItem.LargeBlobKey) { [System.Buffers.Text.Base64Url]::EncodeToString($PSItem.LargeBlobKey) }</ScriptBlock></ListItem>
+          </ListItems></ListEntry>
+        </ListEntries>
+      </ListControl>
+    </View>
+
+    <View>
+      <Name>DSInternals.Win32.WebAuthn.FingerprintEnrollmentResult.TableView</Name>
+      <ViewSelectedBy>
+        <TypeName>DSInternals.Win32.WebAuthn.FingerprintEnrollmentResult</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>LastSampleStatus</Label><Width>26</Width></TableColumnHeader>
+          <TableColumnHeader><Label>RemainingSamples</Label><Width>18</Width></TableColumnHeader>
+          <TableColumnHeader><Label>IsComplete</Label><Width>12</Width></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <TableColumnItems>
+              <TableColumnItem><PropertyName>LastSampleStatus</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>RemainingSamples</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>IsComplete</PropertyName></TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
+
+    <View>
+      <Name>DSInternals.Win32.WebAuthn.ManagementContext.ListView</Name>
+      <ViewSelectedBy>
+        <TypeName>DSInternals.Win32.WebAuthn.ManagementContext</TypeName>
+      </ViewSelectedBy>
+      <ListControl>
+        <ListEntries>
+          <ListEntry><ListItems>
+            <ListItem><PropertyName>ProviderType</PropertyName></ListItem>
+            <ListItem><PropertyName>ProviderName</PropertyName></ListItem>
+            <ListItem><PropertyName>DevicePath</PropertyName></ListItem>
+            <ListItem><PropertyName>TransactionId</PropertyName></ListItem>
             <ListItem><PropertyName>Transport</PropertyName></ListItem>
             <ListItem><PropertyName>PinState</PropertyName></ListItem>
             <ListItem><PropertyName>PinRetries</PropertyName></ListItem>

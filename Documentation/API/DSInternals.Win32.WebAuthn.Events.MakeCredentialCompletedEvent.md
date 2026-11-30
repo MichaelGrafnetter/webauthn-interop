@@ -36,6 +36,7 @@ public sealed class MakeCredentialCompletedEvent : WebAuthnEvent
 ## Remarks
 
 <p>Sample event data:</p>
+
 <pre><code class="lang-csharp">&lt;EventData&gt;
   &lt;Data Name="TransactionId"&gt;{005e70a8-ebc3-4a48-a208-f470f2988c3e}&lt;/Data&gt;
 &lt;/EventData&gt;</code></pre>

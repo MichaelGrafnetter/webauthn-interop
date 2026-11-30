@@ -27,69 +27,47 @@ namespace DSInternals.Win32.WebAuthn.Interop.Tests
 
         /// <summary>Builds one credential record with the specified private ABI version and ID.</summary>
         /// <param name="version">Display record version from one through four, or another value for rejection tests.</param>
-        /// <param name="id">Credential ID bytes, or null to create an invalid nonempty null-pointer field.</param>
+        /// <param name="id">Credential ID bytes, or null to create a nonempty null-pointer field.</param>
         /// <returns>An owned native list suitable for marshaler tests.</returns>
         internal static ManagementInteropNativeCredentialList Create(uint version, byte[]? id)
         {
             int recordSize = version switch
             {
                 3 => Marshal.SizeOf<ManagementCredentialV3>(),
-                4 => Marshal.SizeOf<ManagementCredentialV4>(),
+                4 => Marshal.SizeOf<ManagementCredentialDetailsOut>(),
                 _ => Marshal.SizeOf<ManagementCredentialV1>()
             };
             var result = new ManagementInteropNativeCredentialList(
                 Marshal.AllocHGlobal(Marshal.SizeOf<ManagementCredentialList>()));
             IntPtr record = result.Alloc(recordSize);
-            IntPtr rp = result.AllocString("example.com");
-            IntPtr name = result.AllocString("alice");
-            IntPtr display = result.AllocString("Alice Example");
-            IntPtr credentialId = id == null ? IntPtr.Zero : result.AllocBytes(id);
-            var prefix = new ManagementCredentialV1
+
+            var writer = new RecordWriter(record);
+            writer.UInt32(version);
+            writer.Pointer(result.AllocString("example.com"));
+            writer.Pointer(result.AllocString("alice"));
+            writer.Pointer(result.AllocString("Alice Example"));
+            writer.UInt32(id == null ? 1u : checked((uint)id.Length));
+            writer.Pointer(id == null ? IntPtr.Zero : result.AllocBytes(id));
+            writer.UInt32(7); // IsResidentCredential
+            writer.UInt32(9); // IsCredentialProtectionOptional
+            // Only write trailing fields that the allocated record size (set by the version switch above) actually
+            // reserves; an out-of-range version is sized as a v1 record, so it must not write v3/v4 tails.
+            if (version is 3 or 4)
             {
-                Version = version,
-                RelyingPartyId = rp,
-                UserName = name,
-                DisplayName = display,
-                CredentialIdLength = id == null ? 1u : checked((uint)id.Length),
-                CredentialId = credentialId,
-                Unknown30 = 7,
-                Unknown34 = 9
-            };
-            if (version == 3)
-            {
-                Marshal.StructureToPtr(new ManagementCredentialV3
-                {
-                    Version = prefix.Version,
-                    RelyingPartyId = prefix.RelyingPartyId,
-                    UserName = prefix.UserName,
-                    DisplayName = prefix.DisplayName,
-                    CredentialIdLength = prefix.CredentialIdLength,
-                    CredentialId = prefix.CredentialId,
-                    Unknown30 = prefix.Unknown30,
-                    Unknown34 = prefix.Unknown34
-                }, record, false);
+                byte[] largeBlobKey = { 0xAA, 0xBB, 0xCC, 0xDD };
+                writer.UInt32(checked((uint)largeBlobKey.Length));
+                writer.Pointer(result.AllocBytes(largeBlobKey));
             }
-            else if (version == 4)
+            if (version == 4)
             {
-                Marshal.StructureToPtr(new ManagementCredentialV4
-                {
-                    Version = prefix.Version,
-                    RelyingPartyId = prefix.RelyingPartyId,
-                    UserName = prefix.UserName,
-                    DisplayName = prefix.DisplayName,
-                    CredentialIdLength = prefix.CredentialIdLength,
-                    CredentialId = prefix.CredentialId,
-                    Unknown30 = prefix.Unknown30,
-                    Unknown34 = prefix.Unknown34
-                }, record, false);
+                byte[] userId = { 0x01, 0x02, 0x03, 0x04, 0x05 };
+                writer.Int32(-7); // CoseAlgorithm (ES256)
+                writer.Pointer(result.AllocString("ES256"));
+                writer.UInt32(checked((uint)userId.Length));
+                writer.Pointer(result.AllocBytes(userId));
             }
-            else
-            {
-                Marshal.StructureToPtr(prefix, record, false);
-            }
-            IntPtr records = result.Alloc(IntPtr.Size);
-            Marshal.WriteIntPtr(records, record);
-            Marshal.StructureToPtr(new ManagementCredentialList { Count = 1, Records = records }, result.Pointer, false);
+
+            result.WriteHeader(1, record);
             return result;
         }
 
@@ -101,7 +79,8 @@ namespace DSInternals.Win32.WebAuthn.Interop.Tests
         {
             var result = new ManagementInteropNativeCredentialList(
                 Marshal.AllocHGlobal(Marshal.SizeOf<ManagementCredentialList>()));
-            Marshal.StructureToPtr(new ManagementCredentialList { Count = count, Records = records }, result.Pointer, false);
+            Marshal.WriteInt32(result.Pointer, 0, unchecked((int)count));
+            Marshal.WriteIntPtr(result.Pointer, IntPtr.Size, records);
             return result;
         }
 
@@ -114,16 +93,26 @@ namespace DSInternals.Win32.WebAuthn.Interop.Tests
             var result = new ManagementInteropNativeCredentialList(
                 Marshal.AllocHGlobal(Marshal.SizeOf<ManagementCredentialList>()));
             IntPtr record = result.Alloc(Marshal.SizeOf<ManagementCredentialV1>());
-            IntPtr records = result.Alloc(IntPtr.Size);
-            Marshal.StructureToPtr(new ManagementCredentialV1
-            {
-                Version = 1,
-                CredentialIdLength = length,
-                CredentialId = id
-            }, record, false);
-            Marshal.WriteIntPtr(records, record);
-            Marshal.StructureToPtr(new ManagementCredentialList { Count = 1, Records = records }, result.Pointer, false);
+            var writer = new RecordWriter(record);
+            writer.UInt32(1);
+            writer.Pointer(IntPtr.Zero);
+            writer.Pointer(IntPtr.Zero);
+            writer.Pointer(IntPtr.Zero);
+            writer.UInt32(length);
+            writer.Pointer(id);
+            result.WriteHeader(1, record);
             return result;
+        }
+
+        /// <summary>Writes the native list header with the supplied count and single record pointer.</summary>
+        /// <param name="count">Reported native item count.</param>
+        /// <param name="record">The single record pointer stored in a fresh pointer array.</param>
+        private void WriteHeader(uint count, IntPtr record)
+        {
+            IntPtr records = Alloc(IntPtr.Size);
+            Marshal.WriteIntPtr(records, record);
+            Marshal.WriteInt32(Pointer, 0, unchecked((int)count));
+            Marshal.WriteIntPtr(Pointer, IntPtr.Size, records);
         }
 
         /// <summary>Allocates and tracks an unmanaged block for fixture data.</summary>
@@ -167,6 +156,34 @@ namespace DSInternals.Win32.WebAuthn.Interop.Tests
                 Marshal.FreeHGlobal(allocation);
             }
             return true;
+        }
+
+        /// <summary>Writes native record fields at naturally aligned, pointer-size-aware offsets.</summary>
+        private struct RecordWriter(IntPtr record)
+        {
+            private int _offset;
+
+            /// <summary>Writes a four-byte unsigned field at its aligned offset.</summary>
+            internal void UInt32(uint value) => Int32(unchecked((int)value));
+
+            /// <summary>Writes a four-byte signed field at its aligned offset.</summary>
+            internal void Int32(int value)
+            {
+                _offset = Align(_offset, sizeof(int));
+                Marshal.WriteInt32(record, _offset, value);
+                _offset += sizeof(int);
+            }
+
+            /// <summary>Writes a pointer-sized field at its aligned offset.</summary>
+            internal void Pointer(IntPtr value)
+            {
+                _offset = Align(_offset, IntPtr.Size);
+                Marshal.WriteIntPtr(record, _offset, value);
+                _offset += IntPtr.Size;
+            }
+
+            /// <summary>Rounds an offset up to the requested alignment.</summary>
+            private static int Align(int offset, int alignment) => (offset + alignment - 1) & ~(alignment - 1);
         }
     }
 }

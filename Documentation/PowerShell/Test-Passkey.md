@@ -35,7 +35,7 @@ Tests any passkey registered for login.microsoft.com with a random challenge.
 
 ### EXAMPLE 2
 ```powershell
-$challenge = Get-PasskeyRandomChallenge -Length 32
+$challenge = New-PasskeyRandomChallenge -Length 32
 Test-Passkey -RelyingPartyId 'login.microsoft.com' -Challenge $challenge
 ```
 
@@ -163,7 +163,7 @@ Aliases:
 
 Required: False
 Position: 5
-Default value: (New-TimeSpan -Minutes 2)
+Default value: (New-TimeSpan -Minutes 5)
 Accept pipeline input: False
 Accept wildcard characters: False
 ```

@@ -168,3 +168,4 @@ public AuthenticatorTransport Transport { get; }
 #### Property Value
 
  [AuthenticatorTransport](DSInternals.Win32.WebAuthn.AuthenticatorTransport.md)
+

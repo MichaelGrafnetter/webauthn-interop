@@ -3,33 +3,39 @@ using System.Runtime.InteropServices;
 
 namespace DSInternals.Win32.WebAuthn.Interop
 {
-    /// <summary>Contains credential and account display information shared by private record versions 1 and 2.</summary>
+    /// <summary>
+    /// Private display-credential record versions 1 and 2. This class comes from older layouts and should only be
+    /// used by <see cref="Marshal.SizeOf(Type)"/> when sizing a record for <see cref="VersionedStructMarshaler"/>.
+    /// </summary>
     /// <remarks>This is neither the documented WEBAUTHN_CREDENTIAL_DETAILS structure nor a CTAP2 credential-management CBOR response.</remarks>
-    [StructLayout(LayoutKind.Sequential)]
-    internal struct ManagementCredentialV1
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    internal sealed class ManagementCredentialV1
     {
         /// <summary>Private record layout version.</summary>
-        internal uint Version;
+        private ManagementCredentialVersion _version;
 
-        /// <summary>Borrowed NUL-terminated UTF-16 relying party identifier.</summary>
-        internal IntPtr RelyingPartyId;
+        /// <summary>NUL-terminated UTF-16 relying party identifier.</summary>
+        private IntPtr _relyingPartyId;
 
-        /// <summary>Borrowed NUL-terminated UTF-16 account name.</summary>
-        internal IntPtr UserName;
+        /// <summary>NUL-terminated UTF-16 account name.</summary>
+        private IntPtr _userName;
 
-        /// <summary>Borrowed NUL-terminated UTF-16 account display name.</summary>
-        internal IntPtr DisplayName;
+        /// <summary>NUL-terminated UTF-16 account display name.</summary>
+        private IntPtr _displayName;
 
         /// <summary>Opaque credential identifier length in bytes.</summary>
-        internal uint CredentialIdLength;
+        private int _credentialIdLength;
 
-        /// <summary>Borrowed opaque credential identifier bytes.</summary>
-        internal IntPtr CredentialId;
+        /// <summary>Opaque credential identifier bytes.</summary>
+        private IntPtr _credentialId;
 
-        /// <summary>First reserved DWORD following the credential identifier; semantics are not established.</summary>
-        internal uint Unknown30;
+        /// <summary>Resident-credential flag; always 1. See <see cref="ManagementCredentialDetailsOut.IsResidentCredential"/>.</summary>
+        private uint _isResidentCredential;
 
-        /// <summary>Second reserved DWORD following the credential identifier; semantics are not established.</summary>
-        internal uint Unknown34;
+        /// <summary>Permissive-credProtect flag; 1 unless credProtect is level 2 or 3. See <see cref="ManagementCredentialDetailsOut.IsCredentialProtectionOptional"/>.</summary>
+        private uint _isCredentialProtectionOptional;
+
+        /// <summary>The instantiation of this class is blocked by this private constructor.</summary>
+        private ManagementCredentialV1() { }
     }
 }

@@ -13,31 +13,54 @@ Authenticates to the selected authenticator using a PIN.
 ## SYNTAX
 
 ```
-Unlock-PasskeyAuthenticatorSession [[-Session] <AuthenticatorManagementSession>] [-Pin] <SecureString>
+Unlock-PasskeyAuthenticatorSession [[-Session] <AuthenticatorManagementSession>] [[-Pin] <SecureString>]
  [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
-Authentication is explicit; other commands never authenticate implicitly. Failed authentication can consume a PIN retry. The PIN must be supplied as `SecureString`; this command never prompts or caches the PIN. `-WhatIf` does not submit it.
+Authentication is explicit; other commands never authenticate implicitly. Failed authentication consumes a PIN retry. The command never caches the PIN. `-WhatIf` neither prompts for the PIN nor submits it.
+
+If the `-Session` parameter is omitted, a session is opened automatically and, once unlocked, returned to the caller, who must close it with `Remove-PasskeyAuthenticatorSession`. The session is closed automatically if authentication fails. Nothing is returned when an existing session is supplied.
+
+If the PIN is supplied through the `-Pin` parameter, it is submitted exactly once and a rejected PIN is reported as an error.
+
+If the `-Pin` parameter is omitted, the PIN is requested interactively. After an incorrect PIN, the prompt is repeated for as long as the authenticator accepts further attempts. Enter an empty PIN or press Ctrl+C to stop. Repeated incorrect PINs can temporarily or permanently block the authenticator.
 
 ## EXAMPLES
 
 ### EXAMPLE 1
 ```powershell
+$session = Unlock-PasskeyAuthenticatorSession
+try { Get-PasskeySecurityKey -Session $session } finally { Remove-PasskeyAuthenticatorSession -Session $session }
+```
+
+Selects a security key, prompts for its PIN, and returns the unlocked session.
+
+### EXAMPLE 2
+```powershell
+Unlock-PasskeyAuthenticatorSession -Session $session
+```
+
+Prompts for the PIN of an existing session and repeats the prompt after an incorrect PIN.
+
+### EXAMPLE 3
+```powershell
 Unlock-PasskeyAuthenticatorSession -Session $session -Pin (Read-Host 'PIN' -AsSecureString)
 ```
+
+Submits a caller-supplied PIN exactly once.
 
 ## PARAMETERS
 
 ### -Pin
-Caller-supplied PIN as a SecureString.
+Caller-supplied PIN as a SecureString. If omitted, the PIN is requested interactively.
 
 ```yaml
 Type: SecureString
 Parameter Sets: (All)
 Aliases:
 
-Required: True
+Required: False
 Position: 2
 Default value: None
 Accept pipeline input: False
@@ -45,7 +68,7 @@ Accept wildcard characters: False
 ```
 
 ### -Session
-An existing authenticator session. If omitted, a session is opened automatically and closed after the command.
+An existing authenticator session. If omitted, a session is opened automatically and returned after it has been unlocked.
 
 ```yaml
 Type: AuthenticatorManagementSession
@@ -96,7 +119,7 @@ This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable
 
 ## OUTPUTS
 
+### DSInternals.Win32.WebAuthn.AuthenticatorManagementSession
 ## NOTES
-This is a high-impact operation and prompts for confirmation by default.
 
 ## RELATED LINKS

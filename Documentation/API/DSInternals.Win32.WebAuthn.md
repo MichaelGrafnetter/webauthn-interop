@@ -102,6 +102,10 @@ Outputs for the WebAuthn credProps client extension.
 
 Describes a discoverable credential's identifier, relying party, and user account.
 
+ [FingerprintEnrollmentResult](DSInternals.Win32.WebAuthn.FingerprintEnrollmentResult.md)
+
+Reports the outcome of a single fingerprint enrollment sample.
+
  [GuidPolyfill](DSInternals.Win32.WebAuthn.GuidPolyfill.md)
 
 Provides compatibility members for <xref href="System.Guid" data-throw-if-not-resolved="false"></xref> APIs added in newer .NET versions.

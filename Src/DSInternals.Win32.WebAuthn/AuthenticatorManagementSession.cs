@@ -4,6 +4,7 @@ using System.Linq;
 using System.Security;
 using System.Threading;
 using System.Threading.Tasks;
+using DSInternals.Win32.WebAuthn.FIDO;
 using DSInternals.Win32.WebAuthn.Interop;
 using Microsoft.Win32.SafeHandles;
 using Windows.Win32.Foundation;
@@ -27,12 +28,23 @@ namespace DSInternals.Win32.WebAuthn
         /// <summary>The selected native context owned for the entire session lifetime.</summary>
         private readonly ManagementContextSafeHandle _context;
 
-        /// <summary>Takes ownership of a reviewed selected context without selecting or authenticating again.</summary>
+        /// <summary>Takes ownership of a selected context, validating its layout and resolving the context snapshot.</summary>
         /// <param name="context">Owned context transferred from a successful selection.</param>
         internal AuthenticatorManagementSession(ManagementContextSafeHandle context)
         {
             _context = context;
+            // Validate the layout and resolve the context snapshot now, while the context is freshly valid and
+            // exclusively owned. ToManaged throws on an unknown layout, which rejects the session; the snapshot copies
+            // values and retains no native pointers, so it stays usable after disposal.
+            Context = context.ToManaged();
         }
+
+        /// <summary>The selected authenticator's management context: identity, capabilities, configuration, and storage.</summary>
+        /// <remarks>
+        /// Resolved once at construction into a pointer-free snapshot that remains available after disposal. It reflects
+        /// the selection-time state, not a fresh device query; reopen a session to observe state after an uncertain mutation.
+        /// </remarks>
+        public ManagementContext Context { get; }
 
         /// <summary>Selects an authenticator and transfers context ownership to a session.</summary>
         /// <param name="transports">Provider-selection mask passed to Windows for validation.</param>
@@ -46,14 +58,14 @@ namespace DSInternals.Win32.WebAuthn
             {
                 throw new NotSupportedException("Authenticator management is not supported on this OS.");
             }
-            // Retain ownership here until selection, layout validation, and the final cancellation check succeed.
+            // Retain ownership here until selection succeeds and the session constructor (which validates the layout and
+            // snapshots the selected device) takes over.
             ManagementContextSafeHandle? context = null;
             try
             {
                 var selectedContext = RunWithCancellation(cancel =>
                 {
                     ApiHelper.Validate(NativeMethods.CtapManageSelect(cancel, transports, out context));
-                    context.ToManaged(); // Reject unknown layouts before exposing a session.
                     return context;
                 }, cancellationToken);
                 var session = new AuthenticatorManagementSession(selectedContext);
@@ -68,33 +80,21 @@ namespace DSInternals.Win32.WebAuthn
             }
         }
 
-        /// <summary>Gets the selected authenticator's management capabilities and configuration.</summary>
-        /// <param name="cancellationToken">Cancels the operation before dispatch.</param>
-        /// <remarks>This copies the last native context refresh, not a fresh device query. Reopen a session after an uncertain mutation.</remarks>
-        /// <returns>A pointer-free capability snapshot independent of session lifetime.</returns>
-        public AuthenticatorManagementCapabilities GetCapabilities(CancellationToken cancellationToken = default) =>
-            Run(_ => _context.ToManaged(), cancellationToken);
-
-        /// <summary>Gets the selected authenticator's PIN and user-verification policy.</summary>
-        /// <param name="cancellationToken">Cancels the operation before dispatch.</param>
-        /// <remarks>This reads the session's context snapshot. It does not independently refresh state from the device.</remarks>
-        /// <returns>The copied nullable PIN/configuration policy.</returns>
-        public AuthenticatorPinPolicy GetPinPolicy(CancellationToken cancellationToken = default) =>
-            GetCapabilities(cancellationToken).PinPolicy;
-
         /// <summary>Submits a PIN exactly once to unlock PIN-gated management operations.</summary>
         /// <remarks>Invalid-password results with a reported PIN diagnostic return that diagnostic and native retry count. Other native failures still throw.</remarks>
         /// <param name="pin">Caller-owned PIN; copied to temporary writable memory and never retained.</param>
         /// <param name="cancellationToken">Signals native cancellation.</param>
         /// <returns>The PIN diagnostic and remaining retry count; zero retries can also mean unreported.</returns>
-        public (PinAuthenticationStatus Status, uint Retries) AuthenticatePin(SecureString pin, CancellationToken cancellationToken = default) =>
-            Run(cancel =>
+        public (PinAuthenticationStatus Status, uint Retries) AuthenticatePin(SecureString pin, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(pin);
+            return Run(cancel =>
             {
-                ArgumentNullException.ThrowIfNull(pin);
-                var result = NativeMethods.CtapManageAuthenticatePin(cancel, _context, pin, out var status, out uint retries);
+                var result = NativeMethods.CtapManageAuthenticatePin(cancel, _context, pin, out PinAuthenticationStatus status, out uint retries);
                 ValidatePinResult(result, status);
                 return (status, retries);
             }, cancellationToken);
+        }
 
         /// <summary>Enumerates copied resident credential display records on the selected authenticator.</summary>
         /// <param name="cancellationToken">Signals native cancellation.</param>
@@ -124,11 +124,7 @@ namespace DSInternals.Win32.WebAuthn
             {
                 throw new ArgumentOutOfRangeException(nameof(credentialId), "Credential IDs must not be empty.");
             }
-            Run(cancel =>
-            {
-                ApiHelper.Validate(NativeMethods.CtapManageDeleteCredential(cancel, _context, credentialId));
-                return true;
-            }, cancellationToken);
+            Run(cancel => ApiHelper.Validate(NativeMethods.CtapManageDeleteCredential(cancel, _context, credentialId)), cancellationToken);
         }
 
         /// <summary>Installs an initial PIN. This does not replace an existing PIN.</summary>
@@ -136,14 +132,16 @@ namespace DSInternals.Win32.WebAuthn
         /// <param name="newPin">Caller-owned new PIN; at least four code points and at most 63 UTF-8 bytes.</param>
         /// <param name="cancellationToken">Signals native cancellation.</param>
         /// <returns>The PIN diagnostic reported by the operation.</returns>
-        public PinAuthenticationStatus SetPin(SecureString newPin, CancellationToken cancellationToken = default) =>
-            Run(cancel =>
+        public PinAuthenticationStatus SetPin(SecureString newPin, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(newPin);
+            return Run(cancel =>
             {
-                ArgumentNullException.ThrowIfNull(newPin);
-                var result = NativeMethods.CtapManageSetPin(cancel, _context, newPin, out var status);
+                var result = NativeMethods.CtapManageSetPin(cancel, _context, newPin, out PinAuthenticationStatus status);
                 ValidatePinResult(result, status);
                 return status;
             }, cancellationToken);
+        }
 
         /// <summary>Changes a PIN directly without first submitting a separate authentication attempt.</summary>
         /// <remarks>Invalid-password results with a reported PIN diagnostic return that diagnostic and native retry count. Other native failures still throw.</remarks>
@@ -151,15 +149,17 @@ namespace DSInternals.Win32.WebAuthn
         /// <param name="newPin">Caller-owned replacement PIN.</param>
         /// <param name="cancellationToken">Signals native cancellation.</param>
         /// <returns>The PIN diagnostic and remaining retry count; zero retries can also mean unreported.</returns>
-        public (PinAuthenticationStatus Status, uint Retries) ChangePin(SecureString currentPin, SecureString newPin, CancellationToken cancellationToken = default) =>
-            Run(cancel =>
+        public (PinAuthenticationStatus Status, uint Retries) ChangePin(SecureString currentPin, SecureString newPin, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(currentPin);
+            ArgumentNullException.ThrowIfNull(newPin);
+            return Run(cancel =>
             {
-                ArgumentNullException.ThrowIfNull(currentPin);
-                ArgumentNullException.ThrowIfNull(newPin);
-                var result = NativeMethods.CtapManageChangePin(cancel, _context, currentPin, newPin, out var status, out uint retries);
+                var result = NativeMethods.CtapManageChangePin(cancel, _context, currentPin, newPin, out PinAuthenticationStatus status, out uint retries);
                 ValidatePinResult(result, status);
                 return (status, retries);
             }, cancellationToken);
+        }
 
         /// <summary>Preserves PIN diagnostics for invalid-password results while propagating unrelated native failures.</summary>
         /// <param name="result">Native PIN operation HRESULT.</param>
@@ -197,32 +197,21 @@ namespace DSInternals.Win32.WebAuthn
             {
                 throw new ArgumentException("Specify a minimum PIN length, RP IDs, or force PIN change.");
             }
-            Run(cancel =>
-            {
-                // The Windows API uses zero to preserve the current minimum PIN length.
-                ApiHelper.Validate(NativeMethods.CtapManageSetMinPinLength(cancel, _context, minimumPinLength ?? 0, rpIds, forcePinChange));
-                return true;
-            }, cancellationToken);
+            // The Windows API uses zero to preserve the current minimum PIN length.
+            Run(cancel => ApiHelper.Validate(NativeMethods.CtapManageSetMinPinLength(cancel, _context, minimumPinLength ?? 0, rpIds, forcePinChange)),
+                cancellationToken);
         }
 
         /// <summary>Sets the state of Always Require User Verification.</summary>
         /// <param name="enabled">True to require user verification even when the relying party does not request it; false to disable Always Require User Verification.</param>
         /// <param name="cancellationToken">Signals native cancellation.</param>
         public void SetAlwaysUv(bool enabled, CancellationToken cancellationToken = default) =>
-            Run(cancel =>
-            {
-                ApiHelper.Validate(NativeMethods.CtapManageSetAlwaysUv(cancel, _context, enabled));
-                return true;
-            }, cancellationToken);
+            Run(cancel => ApiHelper.Validate(NativeMethods.CtapManageSetAlwaysUv(cancel, _context, enabled)), cancellationToken);
 
         /// <summary>Enables enterprise attestation; this API does not provide a disable operation.</summary>
         /// <param name="cancellationToken">Signals native cancellation.</param>
         public void EnableEnterpriseAttestation(CancellationToken cancellationToken = default) =>
-            Run(cancel =>
-            {
-                ApiHelper.Validate(NativeMethods.CtapManageEnableEnterpriseAttestation(cancel, _context));
-                return true;
-            }, cancellationToken);
+            Run(cancel => ApiHelper.Validate(NativeMethods.CtapManageEnableEnterpriseAttestation(cancel, _context)), cancellationToken);
 
         /// <summary>Copies the complete serialized large-blob store without validating its size or integrity.</summary>
         /// <param name="cancellationToken">Signals native cancellation.</param>
@@ -240,12 +229,60 @@ namespace DSInternals.Win32.WebAuthn
         public void SetLargeBlobs(byte[] data, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(data);
-            Run(cancel =>
+            Run(cancel => ApiHelper.Validate(NativeMethods.CtapManageSetLargeBlobs(cancel, _context, data)), cancellationToken);
+        }
+
+        /// <summary>Submits one fingerprint enrollment sample. Authenticate explicitly first.</summary>
+        /// <remarks>
+        /// Call with <paramref name="beginNewEnrollment"/> set to true to start an enrollment, then false for each
+        /// subsequent sample until the returned <see cref="FingerprintEnrollmentResult.IsComplete"/> is true. A reported
+        /// non-good sample status is feedback to retake the sample and does not throw; only unreported failures throw.
+        /// </remarks>
+        /// <param name="beginNewEnrollment">True starts a new enrollment; false captures the next sample of the one in progress.</param>
+        /// <param name="timeout">Per-sample capture timeout; <see cref="TimeSpan.Zero"/> requests the native default (about 20 seconds).</param>
+        /// <param name="cancellationToken">Signals native cancellation.</param>
+        /// <returns>The sample feedback and the number of remaining samples.</returns>
+        public FingerprintEnrollmentResult EnrollFingerprint(bool beginNewEnrollment, TimeSpan timeout = default,
+            CancellationToken cancellationToken = default)
+        {
+            uint timeoutMilliseconds = ToTimeoutMilliseconds(timeout);
+            return Run(cancel =>
             {
-                ApiHelper.Validate(NativeMethods.CtapManageSetLargeBlobs(cancel, _context, data));
-                return true;
+                var result = NativeMethods.CtapManageEnrollFingerprint(cancel, _context, beginNewEnrollment,
+                    timeoutMilliseconds, out FingerprintEnrollmentSampleStatus status, out uint remaining);
+                // A reported sample status carries actionable feedback even when the HRESULT marks a poor or duplicate
+                // sample; only a failure with no reported status (None) is a genuine error.
+                if (status == FingerprintEnrollmentSampleStatus.None)
+                {
+                    ApiHelper.Validate(result);
+                }
+                return new FingerprintEnrollmentResult
+                {
+                    LastSampleStatus = status,
+                    RemainingSamples = remaining,
+                    IsComplete = result.Value >= 0 && remaining == 0
+                };
             }, cancellationToken);
         }
+
+        /// <summary>Cancels the fingerprint enrollment in progress. Succeeds with no effect when none is in progress.</summary>
+        /// <param name="cancellationToken">Signals native cancellation.</param>
+        public void CancelFingerprintEnrollment(CancellationToken cancellationToken = default) =>
+            Run(cancel => ApiHelper.Validate(NativeMethods.CtapManageCancelEnrollFingerprint(cancel, _context)), cancellationToken);
+
+        /// <summary>Removes every enrolled fingerprint template from the selected authenticator. Authenticate explicitly first.</summary>
+        /// <param name="cancellationToken">Signals native cancellation.</param>
+        public void RemoveAllFingerprints(CancellationToken cancellationToken = default) =>
+            Run(cancel => ApiHelper.Validate(NativeMethods.CtapManageRemoveFingerprints(cancel, _context)), cancellationToken);
+
+        /// <summary>Factory-resets the selected authenticator, irreversibly erasing all credentials, PIN, and biometrics.</summary>
+        /// <remarks>
+        /// Most authenticators only accept a reset shortly after insertion, so the user may be prompted to remove and
+        /// reinsert the device; Windows retries HID reselection. The session's context is refreshed to the reset state.
+        /// </remarks>
+        /// <param name="cancellationToken">Signals native cancellation.</param>
+        public void ResetDevice(CancellationToken cancellationToken = default) =>
+            Run(cancel => ApiHelper.Validate(NativeMethods.CtapManageResetDevice(cancel, _context)), cancellationToken);
 
         /// <summary>Asynchronously authenticates the PIN to unlock authenticator management operations.</summary>
         /// <remarks>Keep the caller-owned PIN alive until completion. Authentication is attempted once without automatic retries.</remarks>
@@ -321,6 +358,39 @@ namespace DSInternals.Win32.WebAuthn
         public Task SetLargeBlobsAsync(byte[] data, CancellationToken cancellationToken = default) =>
             Task.Run(() => SetLargeBlobs(data, cancellationToken), cancellationToken);
 
+        /// <summary>Asynchronously submits one fingerprint enrollment sample.</summary>
+        /// <param name="beginNewEnrollment">True starts a new enrollment; false captures the next sample.</param>
+        /// <param name="timeout">Per-sample capture timeout; <see cref="TimeSpan.Zero"/> requests the native default (about 20 seconds).</param>
+        /// <param name="cancellationToken">Cancels the operation.</param>
+        /// <returns>A task producing the sample feedback and the number of remaining samples.</returns>
+        public Task<FingerprintEnrollmentResult> EnrollFingerprintAsync(bool beginNewEnrollment, TimeSpan timeout = default,
+            CancellationToken cancellationToken = default) =>
+            Task.Run(() => EnrollFingerprint(beginNewEnrollment, timeout, cancellationToken), cancellationToken);
+
+        /// <summary>Asynchronously cancels the fingerprint enrollment in progress.</summary>
+        /// <param name="cancellationToken">Cancels the operation.</param>
+        /// <returns>A task completing after the cancellation attempt.</returns>
+        public Task CancelFingerprintEnrollmentAsync(CancellationToken cancellationToken = default) =>
+            Task.Run(() => CancelFingerprintEnrollment(cancellationToken), cancellationToken);
+
+        /// <summary>Asynchronously removes every enrolled fingerprint template.</summary>
+        /// <param name="cancellationToken">Cancels the operation.</param>
+        /// <returns>A task completing after the removal attempt.</returns>
+        public Task RemoveAllFingerprintsAsync(CancellationToken cancellationToken = default) =>
+            Task.Run(() => RemoveAllFingerprints(cancellationToken), cancellationToken);
+
+        /// <summary>Asynchronously factory-resets the selected authenticator.</summary>
+        /// <param name="cancellationToken">Cancels the operation.</param>
+        /// <returns>A task completing after the reset attempt.</returns>
+        public Task ResetDeviceAsync(CancellationToken cancellationToken = default) =>
+            Task.Run(() => ResetDevice(cancellationToken), cancellationToken);
+
+        /// <summary>Returns the selected authenticator's identity, or the type name when it could not be recovered.</summary>
+        public override string ToString() =>
+            Context.ProviderType is not null || Context.ProviderName is not null || Context.DevicePath is not null
+                ? Context.ToString()
+                : nameof(AuthenticatorManagementSession);
+
         /// <summary>Releases the selected native context after any in-progress operation finishes.</summary>
         public void Dispose()
         {
@@ -328,6 +398,20 @@ namespace DSInternals.Win32.WebAuthn
             {
                 _context.Dispose();
             }
+        }
+
+        /// <summary>Converts a per-sample timeout to the native millisecond encoding, where zero requests the authenticator default.</summary>
+        /// <param name="timeout">A non-negative timeout no larger than <see cref="uint.MaxValue"/> milliseconds.</param>
+        /// <returns>The timeout in whole milliseconds.</returns>
+        private static uint ToTimeoutMilliseconds(TimeSpan timeout)
+        {
+            double milliseconds = timeout.TotalMilliseconds;
+            if (milliseconds < 0 || milliseconds > uint.MaxValue)
+            {
+                throw new ArgumentOutOfRangeException(nameof(timeout),
+                    "The timeout must be non-negative and no larger than UInt32.MaxValue milliseconds.");
+            }
+            return (uint)milliseconds;
         }
 
         /// <summary>Serializes an operation while retaining a token-signaled native cancellation event.</summary>
@@ -344,6 +428,16 @@ namespace DSInternals.Win32.WebAuthn
                 return RunWithCancellation(operation, token);
             }
         }
+
+        /// <summary>Serializes a result-less operation while retaining a token-signaled native cancellation event.</summary>
+        /// <param name="operation">Synchronous native work using the borrowed cancellation event.</param>
+        /// <param name="token">Cancellation checked before dispatch and after completion.</param>
+        private void Run(Action<SafeWaitHandle> operation, CancellationToken token) =>
+            Run<object?>(cancel =>
+            {
+                operation(cancel);
+                return null;
+            }, token);
 
         /// <summary>Runs native work with a token-signaled cancellation event.</summary>
         /// <typeparam name="T">The operation's managed result type.</typeparam>

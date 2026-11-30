@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using DSInternals.Win32.WebAuthn.COSE;
 using DSInternals.Win32.WebAuthn.FIDO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Windows.Win32.Foundation;
@@ -105,24 +106,31 @@ namespace DSInternals.Win32.WebAuthn.Interop.Tests
             Assert.AreEqual(policyOffset + 12, Offset<ManagementContextV2>("_minimumPinLength"));
             Assert.AreEqual(policyOffset + 40, Offset<ManagementContextV2>("_remainingCredentials"));
 
+            // Version-1 (and -2) prefix, shared by every record version.
             Assert.AreEqual(pointers64Bit ? 56 : 32, Marshal.SizeOf<ManagementCredentialV1>());
-            Assert.AreEqual(IntPtr.Size, Offset<ManagementCredentialV1>(nameof(ManagementCredentialV1.RelyingPartyId)));
-            Assert.AreEqual(IntPtr.Size * 4, Offset<ManagementCredentialV1>(nameof(ManagementCredentialV1.CredentialIdLength)));
-            Assert.AreEqual(IntPtr.Size * 5, Offset<ManagementCredentialV1>(nameof(ManagementCredentialV1.CredentialId)));
+            Assert.AreEqual(IntPtr.Size, Offset<ManagementCredentialV1>("_relyingPartyId"));
+            Assert.AreEqual(IntPtr.Size * 2, Offset<ManagementCredentialV1>("_userName"));
+            Assert.AreEqual(IntPtr.Size * 3, Offset<ManagementCredentialV1>("_displayName"));
+            Assert.AreEqual(IntPtr.Size * 4, Offset<ManagementCredentialV1>("_credentialIdLength"));
+            Assert.AreEqual(IntPtr.Size * 5, Offset<ManagementCredentialV1>("_credentialId"));
+            Assert.AreEqual(pointers64Bit ? 48 : 24, Offset<ManagementCredentialV1>("_isResidentCredential"));
+            Assert.AreEqual(pointers64Bit ? 52 : 28, Offset<ManagementCredentialV1>("_isCredentialProtectionOptional"));
+
+            // Version 3 appends the large-blob key immediately after the prefix.
             Assert.AreEqual(pointers64Bit ? 72 : 40, Marshal.SizeOf<ManagementCredentialV3>());
-            Assert.AreEqual(Marshal.SizeOf<ManagementCredentialV1>(), Offset<ManagementCredentialV3>(nameof(ManagementCredentialV3.AdditionalDataLength)));
-            Assert.AreEqual(pointers64Bit ? 64 : 36, Offset<ManagementCredentialV3>(nameof(ManagementCredentialV3.AdditionalData)));
-            Assert.AreEqual(pointers64Bit ? 104 : 72, Marshal.SizeOf<ManagementCredentialV4>());
-            Assert.AreEqual(Marshal.SizeOf<ManagementCredentialV3>(), Offset<ManagementCredentialV4>(nameof(ManagementCredentialV4.Unknown48)));
-            foreach (var field in typeof(ManagementCredentialV1).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic))
-            {
-                Assert.AreEqual(Offset<ManagementCredentialV1>(field.Name), Offset<ManagementCredentialV3>(field.Name), field.Name);
-                Assert.AreEqual(Offset<ManagementCredentialV1>(field.Name), Offset<ManagementCredentialV4>(field.Name), field.Name);
-            }
-            Assert.AreEqual(Offset<ManagementCredentialV3>(nameof(ManagementCredentialV3.AdditionalDataLength)),
-                Offset<ManagementCredentialV4>(nameof(ManagementCredentialV4.AdditionalDataLength)));
-            Assert.AreEqual(Offset<ManagementCredentialV3>(nameof(ManagementCredentialV3.AdditionalData)),
-                Offset<ManagementCredentialV4>(nameof(ManagementCredentialV4.AdditionalData)));
+            Assert.AreEqual(Marshal.SizeOf<ManagementCredentialV1>(), Offset<ManagementCredentialV3>("_largeBlobKeyLength"));
+            Assert.AreEqual(pointers64Bit ? 64 : 36, Offset<ManagementCredentialV3>("_largeBlobKey"));
+
+            // Version 4 (the newest, exposed through ManagementCredentialDetailsOut) appends the COSE algorithm and user handle.
+            Assert.AreEqual(pointers64Bit ? 104 : 56, Marshal.SizeOf<ManagementCredentialDetailsOut>());
+            Assert.AreEqual(IntPtr.Size * 4, Offset<ManagementCredentialDetailsOut>("_credentialIdLength"));
+            Assert.AreEqual(IntPtr.Size * 5, Offset<ManagementCredentialDetailsOut>("_credentialId"));
+            // The two bool flags occupy offsets 0x30/0x34; they are auto-properties here (compiler-named backing fields),
+            // so their placement is pinned by the LargeBlobKeyLength offset below, the total size, and CopyCredentials.
+            Assert.AreEqual(Offset<ManagementCredentialV3>("_largeBlobKeyLength"), Offset<ManagementCredentialDetailsOut>("_largeBlobKeyLength"));
+            Assert.AreEqual(Offset<ManagementCredentialV3>("_largeBlobKey"), Offset<ManagementCredentialDetailsOut>("_largeBlobKey"));
+            Assert.AreEqual(pointers64Bit ? 88 : 48, Offset<ManagementCredentialDetailsOut>("_userIdLength"));
+            Assert.AreEqual(pointers64Bit ? 96 : 52, Offset<ManagementCredentialDetailsOut>("_userId"));
             Assert.AreEqual(IntPtr.Size * 2, Marshal.SizeOf<ManagementCredentialList>());
         }
 
@@ -135,7 +143,7 @@ namespace DSInternals.Win32.WebAuthn.Interop.Tests
             {
                 var context = new ManagementContextV2
                 {
-                    Version = 2,
+                    Version = ManagementContextVersion.Version2,
                     Transport = AuthenticatorTransport.USB,
                     PinState = AuthenticatorPinState.Set,
                     PinRetries = 0,
@@ -152,7 +160,7 @@ namespace DSInternals.Win32.WebAuthn.Interop.Tests
 
                 var copied = ReadContext(memory);
 
-                Assert.AreEqual(2u, copied.ContextVersion);
+                Assert.AreEqual(ManagementContextVersion.Version2, copied.ContextVersion);
                 Assert.AreEqual(AuthenticatorTransport.USB, copied.Transport);
                 Assert.AreEqual(AuthenticatorPinState.Set, copied.PinState);
                 Assert.AreEqual(0u, copied.PinRetries);
@@ -190,7 +198,7 @@ namespace DSInternals.Win32.WebAuthn.Interop.Tests
             IntPtr memory = Marshal.AllocHGlobal(Marshal.SizeOf<ManagementContextV2>());
             try
             {
-                var v2 = new ManagementContextV2 { Version = 1 };
+                var v2 = new ManagementContextV2 { Version = ManagementContextVersion.Version1 };
                 Marshal.StructureToPtr(v2, memory, false);
                 WriteContextField(memory, "_authenticatorConfig", 1);
                 WriteContextField(memory, "_enterpriseAttestation", 1);
@@ -198,7 +206,7 @@ namespace DSInternals.Win32.WebAuthn.Interop.Tests
                 WriteContextField(memory, "_minimumPinLength", 8);
                 WriteContextField(memory, "_remainingCredentialsPresent", 1);
                 var copied = ReadContext(memory);
-                Assert.AreEqual(1u, copied.ContextVersion);
+                Assert.AreEqual(ManagementContextVersion.Version1, copied.ContextVersion);
                 Assert.IsNull(copied.PinPolicy.AuthenticatorConfigSupported);
                 Assert.IsNull(copied.PinPolicy.EnterpriseAttestationEnabled);
                 Assert.IsNull(copied.PinPolicy.MinimumPinLength);
@@ -229,6 +237,31 @@ namespace DSInternals.Win32.WebAuthn.Interop.Tests
                 Assert.AreEqual("example.com", copied[0].RelyingPartyId);
                 Assert.AreEqual("alice", copied[0].UserName);
                 Assert.AreEqual("Alice Example", copied[0].UserDisplayName);
+                // The fixture writes nonzero flag DWORDs (7 and 9), which decode to true.
+                Assert.IsTrue(copied[0].IsResidentCredential);
+                Assert.IsTrue(copied[0].IsCredentialProtectionOptional);
+
+                // Versions 3 and 4 add the large-blob key; version 4 additionally exposes the COSE algorithm and user handle.
+                if (version >= 3)
+                {
+                    CollectionAssert.AreEqual(new byte[] { 0xAA, 0xBB, 0xCC, 0xDD }, copied[0].LargeBlobKey);
+                }
+                else
+                {
+                    Assert.IsNull(copied[0].LargeBlobKey);
+                }
+                if (version >= 4)
+                {
+                    Assert.AreEqual(Algorithm.ES256, copied[0].CoseAlgorithm);
+                    Assert.AreEqual("ES256", copied[0].CoseAlgorithmName);
+                    CollectionAssert.AreEqual(new byte[] { 0x01, 0x02, 0x03, 0x04, 0x05 }, copied[0].UserId);
+                }
+                else
+                {
+                    Assert.IsNull(copied[0].CoseAlgorithm);
+                    Assert.IsNull(copied[0].CoseAlgorithmName);
+                    Assert.IsNull(copied[0].UserId);
+                }
 
                 allocation.Dispose();
                 allocation.Dispose();
@@ -257,18 +290,20 @@ namespace DSInternals.Win32.WebAuthn.Interop.Tests
             {
                 Assert.ThrowsExactly<OverflowException>(() => oversized.ToManaged());
             }
-            using (var nullId = ManagementInteropNativeCredentialList.Create(1, null))
-            {
-                Assert.ThrowsExactly<InvalidOperationException>(() => nullId.ToManaged());
-            }
-            using (var oversizedId = ManagementInteropNativeCredentialList.CreateWithCredentialLength(uint.MaxValue, new IntPtr(1)))
-            {
-                Assert.ThrowsExactly<OverflowException>(() => oversizedId.ToManaged());
-            }
             using (var unknown = ManagementInteropNativeCredentialList.Create(5, new byte[] { 1 }))
             {
                 Assert.ThrowsExactly<NotSupportedException>(() => unknown.ToManaged());
             }
+        }
+
+        /// <summary>A record that reports a credential-ID length but a null buffer yields an empty identifier, matching the documented ByteArrayOut convention.</summary>
+        [TestMethod]
+        public void CopyCredentials_TreatsNullCredentialIdBufferAsEmpty()
+        {
+            using var nullId = ManagementInteropNativeCredentialList.Create(1, null);
+            var copied = nullId.ToManaged();
+            Assert.AreEqual(1, copied.Count);
+            Assert.AreEqual(0, copied[0].CredentialId.Length);
         }
 
         /// <summary>Copies credential identifiers larger than the former local one-MiB limit.</summary>
@@ -359,7 +394,7 @@ namespace DSInternals.Win32.WebAuthn.Interop.Tests
             IntPtr memory = Marshal.AllocHGlobal(Marshal.SizeOf<ManagementContextV2>());
             try
             {
-                Marshal.StructureToPtr(new ManagementContextV2 { Version = 2 }, memory, false);
+                Marshal.StructureToPtr(new ManagementContextV2 { Version = ManagementContextVersion.Version2 }, memory, false);
                 WriteContextField(memory, "_setMinPinLength", nativeValue);
                 WriteContextField(memory, "_authenticatorConfig", nativeValue);
                 var context = Marshal.PtrToStructure<ManagementContextV2>(memory);
@@ -387,7 +422,7 @@ namespace DSInternals.Win32.WebAuthn.Interop.Tests
             IntPtr memory = Marshal.AllocHGlobal(Marshal.SizeOf<ManagementContextV2>());
             try
             {
-                Marshal.StructureToPtr(new ManagementContextV2 { Version = 2 }, memory, false);
+                Marshal.StructureToPtr(new ManagementContextV2 { Version = ManagementContextVersion.Version2 }, memory, false);
                 WriteContextField(memory, field, 2);
                 Assert.ThrowsExactly<NotSupportedException>(() => ReadContext(memory));
             }
@@ -445,10 +480,140 @@ namespace DSInternals.Win32.WebAuthn.Interop.Tests
             Assert.ThrowsExactly<InvalidOperationException>(() => buffer.ReadBytes(17));
         }
 
+        /// <summary>Checks that the fully-modeled sequential structs reproduce the reconstructed 64-bit offsets.</summary>
+        [TestMethod]
+        public void ManagementSelectedDevice_UsesReconstructedOffsets()
+        {
+            // The reconstructed layouts are 64-bit; their byte offsets differ under 32-bit pointers.
+            Assert.AreEqual(8, IntPtr.Size);
+
+            Assert.AreEqual(0x00, Offset<ManagementSelectedDevice>("_version"));
+            Assert.AreEqual(0x10, Offset<ManagementSelectedDevice>("_credentialIdLength"));
+            Assert.AreEqual(0x18, Offset<ManagementSelectedDevice>("_credentialId"));
+            // ProviderType/ProviderName/DevicePath are auto-properties at 0x20/0x28/0x30, pinned by the total size
+            // and exercised by ReadSelectedDevice_MarshalsIdentityAcrossInnerPointers.
+            Assert.AreEqual(0x38, Marshal.SizeOf<ManagementSelectedDevice>());
+
+            Assert.AreEqual(0x00, Offset<ManagementInternalContext>("_selectedDevice"));
+            Assert.AreEqual(0x08, Offset<ManagementInternalContext>("_responseLength"));
+            Assert.AreEqual(0x10, Offset<ManagementInternalContext>("_response"));
+            // RequestedTransports (0x18) and TransactionId (0x1c, a 16-byte GUID) are auto-properties; the 0x2c tail is
+            // padded to the 8-byte pointer alignment.
+            Assert.AreEqual(0x30, Marshal.SizeOf<ManagementInternalContext>());
+        }
+
+        /// <summary>Walks the inner-context pointers and marshals the broker identity and transaction id.</summary>
+        [TestMethod]
+        public void ReadSelectedDevice_MarshalsIdentityAcrossInnerPointers()
+        {
+            const string path = @"\\?\hid#vid_1050&pid_0402";
+            var transactionId = new Guid("11112222-3333-4444-5555-666677778888");
+
+            IntPtr providerType = Marshal.StringToHGlobalUni("Hid");
+            IntPtr providerName = Marshal.StringToHGlobalUni("MicrosoftCtapHidProvider");
+            IntPtr devicePath = Marshal.StringToHGlobalUni(path);
+            int deviceSize = Marshal.SizeOf<ManagementSelectedDevice>();
+            IntPtr deviceBlock = Marshal.AllocHGlobal(deviceSize);
+            int innerSize = Marshal.SizeOf<ManagementInternalContext>();
+            IntPtr innerContext = Marshal.AllocHGlobal(innerSize);
+            IntPtr outerContext = Marshal.AllocHGlobal(Marshal.SizeOf<ManagementContextV2>());
+            try
+            {
+                // Selected-device block: the format marker followed by the three identity string pointers.
+                for (int i = 0; i < deviceSize; i += 4)
+                {
+                    Marshal.WriteInt32(deviceBlock, i, 0);
+                }
+                Marshal.WriteInt32(deviceBlock, Offset<ManagementSelectedDevice>("_version"), (int)ManagementSelectedDevice.ExpectedVersion);
+                // The identity strings are auto-properties at these reconstructed 64-bit offsets.
+                Marshal.WriteIntPtr(deviceBlock, 0x20, providerType);
+                Marshal.WriteIntPtr(deviceBlock, 0x28, providerName);
+                Marshal.WriteIntPtr(deviceBlock, 0x30, devicePath);
+
+                // Inner context: pointer to the device block and the transaction id.
+                for (int i = 0; i < innerSize; i += 4)
+                {
+                    Marshal.WriteInt32(innerContext, i, 0);
+                }
+                Marshal.WriteIntPtr(innerContext, Offset<ManagementInternalContext>("_selectedDevice"), deviceBlock);
+                Marshal.StructureToPtr(transactionId, IntPtr.Add(innerContext, 0x1c), false);
+
+                Marshal.StructureToPtr(new ManagementContextV2 { Version = ManagementContextVersion.Version2, InternalContext = innerContext }, outerContext, false);
+
+                var handle = new ManagementTestContextSafeHandle(outerContext);
+                ManagementContext managed;
+                try
+                {
+                    managed = handle.ToManaged();
+                }
+                finally
+                {
+                    handle.SetHandleAsInvalid();
+                }
+
+                Assert.AreEqual("Hid", managed.ProviderType);
+                Assert.AreEqual("MicrosoftCtapHidProvider", managed.ProviderName);
+                Assert.AreEqual(path, managed.DevicePath);
+                Assert.AreEqual($"MicrosoftCtapHidProvider ({path})", managed.ToString());
+                Assert.AreEqual(transactionId, managed.TransactionId);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(outerContext);
+                Marshal.FreeHGlobal(innerContext);
+                Marshal.FreeHGlobal(deviceBlock);
+                Marshal.FreeHGlobal(devicePath);
+                Marshal.FreeHGlobal(providerName);
+                Marshal.FreeHGlobal(providerType);
+            }
+        }
+
+        /// <summary>Rejects an inner selected-device block whose format marker is not the expected value.</summary>
+        [TestMethod]
+        public void ReadSelectedDevice_RejectsUnknownBlockMarker()
+        {
+            int deviceSize = Marshal.SizeOf<ManagementSelectedDevice>();
+            int innerSize = Marshal.SizeOf<ManagementInternalContext>();
+            IntPtr deviceBlock = Marshal.AllocHGlobal(deviceSize);
+            IntPtr innerContext = Marshal.AllocHGlobal(innerSize);
+            IntPtr outerContext = Marshal.AllocHGlobal(Marshal.SizeOf<ManagementContextV2>());
+            try
+            {
+                for (int i = 0; i < deviceSize; i += 4)
+                {
+                    Marshal.WriteInt32(deviceBlock, i, 0);
+                }
+                for (int i = 0; i < innerSize; i += 4)
+                {
+                    Marshal.WriteInt32(innerContext, i, 0);
+                }
+                // A marker other than the recognized value must stop the walk before any string pointer is read.
+                Marshal.WriteInt32(deviceBlock, 0x00, (int)ManagementSelectedDevice.ExpectedVersion + 1);
+                Marshal.WriteIntPtr(innerContext, Offset<ManagementInternalContext>("_selectedDevice"), deviceBlock);
+                Marshal.StructureToPtr(new ManagementContextV2 { Version = ManagementContextVersion.Version2, InternalContext = innerContext }, outerContext, false);
+
+                var handle = new ManagementTestContextSafeHandle(outerContext);
+                try
+                {
+                    Assert.IsNull(handle.ToManaged().DevicePath);
+                }
+                finally
+                {
+                    handle.SetHandleAsInvalid();
+                }
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(outerContext);
+                Marshal.FreeHGlobal(innerContext);
+                Marshal.FreeHGlobal(deviceBlock);
+            }
+        }
+
         /// <summary>Exercises context-handle conversion while leaving fixture memory owned by the caller.</summary>
         /// <param name="memory">Borrowed synthetic context allocation.</param>
         /// <returns>The independently copied capability snapshot.</returns>
-        private static AuthenticatorManagementCapabilities ReadContext(IntPtr memory)
+        private static ManagementContext ReadContext(IntPtr memory)
         {
             using var context = new ManagementTestContextSafeHandle(memory);
             try

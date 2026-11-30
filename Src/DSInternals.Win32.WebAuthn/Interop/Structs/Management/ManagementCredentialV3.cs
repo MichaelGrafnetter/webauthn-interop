@@ -3,47 +3,45 @@ using System.Runtime.InteropServices;
 
 namespace DSInternals.Win32.WebAuthn.Interop
 {
-    /// <summary>Extends private credential display information with an additional data buffer.</summary>
-    /// <remarks>The buffer's meaning is not established; it must not be interpreted as a CTAP2 largeBlobKey or credBlob based on its position.</remarks>
-    [StructLayout(LayoutKind.Sequential)]
-    internal struct ManagementCredentialV3
+    /// <summary>
+    /// Private display-credential record version 3. This class comes from an older layout and should only be used by
+    /// <see cref="Marshal.SizeOf(Type)"/> when sizing a record for <see cref="VersionedStructMarshaler"/>.
+    /// </summary>
+    /// <remarks>Extends the version-1 record with the credential's large-blob key.</remarks>
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    internal sealed class ManagementCredentialV3
     {
-        #region V1 and V2 members
-
         /// <summary>Private record layout version.</summary>
-        internal uint Version;
+        private ManagementCredentialVersion _version;
 
-        /// <summary>Borrowed NUL-terminated UTF-16 relying party identifier.</summary>
-        internal IntPtr RelyingPartyId;
+        /// <summary>NUL-terminated UTF-16 relying party identifier.</summary>
+        private IntPtr _relyingPartyId;
 
-        /// <summary>Borrowed NUL-terminated UTF-16 account name.</summary>
-        internal IntPtr UserName;
+        /// <summary>NUL-terminated UTF-16 account name.</summary>
+        private IntPtr _userName;
 
-        /// <summary>Borrowed NUL-terminated UTF-16 account display name.</summary>
-        internal IntPtr DisplayName;
+        /// <summary>NUL-terminated UTF-16 account display name.</summary>
+        private IntPtr _displayName;
 
         /// <summary>Opaque credential identifier length in bytes.</summary>
-        internal uint CredentialIdLength;
+        private int _credentialIdLength;
 
-        /// <summary>Borrowed opaque credential identifier bytes.</summary>
-        internal IntPtr CredentialId;
+        /// <summary>Opaque credential identifier bytes.</summary>
+        private IntPtr _credentialId;
 
-        /// <summary>First reserved DWORD following the credential identifier; semantics are not established.</summary>
-        internal uint Unknown30;
+        /// <summary>Resident-credential flag; always 1.</summary>
+        private uint _isResidentCredential;
 
-        /// <summary>Second reserved DWORD following the credential identifier; semantics are not established.</summary>
-        internal uint Unknown34;
+        /// <summary>Permissive-credProtect flag; 1 unless credProtect is level 2 or 3.</summary>
+        private uint _isCredentialProtectionOptional;
 
-        #endregion
+        /// <summary>Length of the credential's large-blob key in bytes; zero when none was reported.</summary>
+        private int _largeBlobKeyLength;
 
-        #region V3 members
+        /// <summary>Large-blob key bytes for the credential.</summary>
+        private IntPtr _largeBlobKey;
 
-        /// <summary>Length of the uninterpreted additional data in bytes.</summary>
-        internal uint AdditionalDataLength;
-
-        /// <summary>Borrowed additional data; semantics are not established.</summary>
-        internal IntPtr AdditionalData;
-
-        #endregion
+        /// <summary>The instantiation of this class is blocked by this private constructor.</summary>
+        private ManagementCredentialV3() { }
     }
 }

@@ -38,7 +38,7 @@ Lists only unlocked authenticators.
 
 ### EXAMPLE 3
 ```powershell
-Get-PasskeyPlatformAuthenticator | Format-Table -Prperty AuthenticatorName,Locked
+Get-PasskeyPlatformAuthenticator | Format-Table -Property AuthenticatorName,Locked
 ```
 
 Lists authenticator names and lock status in a table.
@@ -55,7 +55,7 @@ This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable
 ### DSInternals.Win32.WebAuthn.AuthenticatorDetails
 ## NOTES
 
-Aliases: `Get-PasskeyAuthenticator`, `GetPasskeyWindowsHelloAuthenticator`.
+Aliases: `Get-PasskeyAuthenticator`, `Get-PasskeyWindowsHelloAuthenticator`.
 
 ## RELATED LINKS
 

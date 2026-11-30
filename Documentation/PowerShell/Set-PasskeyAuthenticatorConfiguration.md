@@ -114,6 +114,6 @@ This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable
 ## OUTPUTS
 
 ## NOTES
-These high-impact configuration changes require confirmation by default and may be irreversible.
+These configuration changes may be irreversible. A progress bar is displayed if the authenticator waits for a touch.
 
 ## RELATED LINKS

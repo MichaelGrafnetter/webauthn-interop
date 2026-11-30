@@ -49,6 +49,7 @@ public class WebAuthnEvent
 ## Remarks
 
 <p>Sample event XML:</p>
+
 <pre><code class="lang-csharp">&lt;Event&gt;
   &lt;System&gt;
     &lt;Provider Name="Microsoft-Windows-WebAuthN" Guid="{3ae1ea61-c002-47fb-b06c-4022a8c98929}" /&gt;

@@ -45,20 +45,19 @@ namespace DSInternals.Win32.WebAuthn.Interop.Tests
                     PinAuthenticationStatus.PinVerificationFailed));
         }
 
-        /// <summary>Copies independent snapshots and releases a synthetic context exactly once.</summary>
+        /// <summary>Exposes a pointer-free context snapshot and releases a synthetic context exactly once.</summary>
         [TestMethod]
-        public void GetCapabilities_CopiesContextAndDisposeReleasesItOnce()
+        public void Context_SnapshotSurvivesDisposeWhichReleasesOnce()
         {
             IntPtr memory = Marshal.AllocHGlobal(Marshal.SizeOf<ManagementContextV2>());
-            Marshal.StructureToPtr(new ManagementContextV2 { Version = 2, PinState = AuthenticatorPinState.Set }, memory, false);
+            Marshal.StructureToPtr(new ManagementContextV2 { Version = ManagementContextVersion.Version2, PinState = AuthenticatorPinState.Set }, memory, false);
             using var context = new ManagementTestContextSafeHandle(memory);
             var session = new AuthenticatorManagementSession(context);
-            var snapshot = session.GetCapabilities();
             session.Dispose();
             session.Dispose();
             Assert.AreEqual(1, context.ReleaseCount);
-            Assert.AreEqual(AuthenticatorPinState.Set, snapshot.PinState);
-            Assert.ThrowsExactly<ObjectDisposedException>(() => session.GetCapabilities());
+            // The context snapshot is resolved at construction and pointer-free, so it stays readable after disposal.
+            Assert.AreEqual(AuthenticatorPinState.Set, session.Context.PinState);
         }
 
         /// <summary>Exposes the PIN diagnostic and retry count from both authentication entry points.</summary>
@@ -97,12 +96,11 @@ namespace DSInternals.Win32.WebAuthn.Interop.Tests
             Assert.AreEqual(typeof(System.Threading.Tasks.Task<(PinAuthenticationStatus, uint)>), changePinAsync.ReturnType);
         }
 
-        /// <summary>Rejects unknown context layouts without invoking a native operation.</summary>
+        /// <summary>Rejects an unknown context layout at construction, without invoking a native operation.</summary>
         [TestMethod]
-        public void GetCapabilities_RejectsUnknownLayout()
+        public void Construction_RejectsUnknownLayout()
         {
-            using var session = CreateSession(version: 3);
-            Assert.ThrowsExactly<NotSupportedException>(() => session.GetCapabilities());
+            Assert.ThrowsExactly<NotSupportedException>(() => CreateSession(version: 3));
         }
 
         /// <summary>Rejects cancellation before session operations or authenticator selection dispatch.</summary>
@@ -372,7 +370,7 @@ namespace DSInternals.Win32.WebAuthn.Interop.Tests
             var context = new ManagementTestContextSafeHandle(memory);
             try
             {
-                Marshal.StructureToPtr(new ManagementContextV2 { Version = version }, memory, false);
+                Marshal.StructureToPtr(new ManagementContextV2 { Version = (ManagementContextVersion)version }, memory, false);
                 WriteField(memory, "_authenticatorConfig", 1);
                 WriteField(memory, "_setMinPinLength", 1);
                 WriteField(memory, "_minimumPinLength", 8);

@@ -73,7 +73,8 @@ restricts low-level USB and NFC access to elevated processes.
 
 `WebAuthnApi.OpenAuthenticatorManagementSession` selects an authenticator for resident
 credential enumeration/deletion, PIN authentication and changes, PIN policy,
-Always Require User Verification, enterprise attestation, and whole-store large-blob management.
+Always Require User Verification, enterprise attestation, whole-store large-blob management,
+fingerprint enrollment and removal, and factory reset.
 
 ```csharp
 using DSInternals.Win32.WebAuthn;

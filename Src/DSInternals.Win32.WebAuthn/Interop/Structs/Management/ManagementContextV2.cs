@@ -10,12 +10,12 @@ namespace DSInternals.Win32.WebAuthn.Interop
     /// On 64-bit platforms, V1 tail padding is reused by the first policy field; embedding a complete V1 would shift the suffix.
     /// </remarks>
     [StructLayout(LayoutKind.Sequential)]
-    internal struct ManagementContextV2
+    internal sealed class ManagementContextV2
     {
         #region V1 members
 
         /// <summary>Private context layout version.</summary>
-        internal uint Version;
+        internal ManagementContextVersion Version;
 
         /// <summary>Borrowed opaque context pointer; never free it independently.</summary>
         internal IntPtr InternalContext;
@@ -116,6 +116,14 @@ namespace DSInternals.Win32.WebAuthn.Interop
         /// <param name="value">The native count.</param>
         /// <returns>The reported count, or null when zero was supplied.</returns>
         private static uint? ReportedCount(uint value) => value == 0 ? null : value;
+
+        /// <summary>
+        /// Native byte size of a version-1 context: the shared prefix that precedes the version-2 policy tail. A
+        /// version-1 context is copied only up to this length and zero-extended into this layout, so its trailing
+        /// padding is never misread as a policy value. The policy tail reuses that padding, so this field offset — not
+        /// a rounded-up struct size — is the correct boundary.
+        /// </summary>
+        internal static readonly int Version1Size = (int)Marshal.OffsetOf<ManagementContextV2>(nameof(_authenticatorConfig));
 
         #endregion
     }

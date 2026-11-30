@@ -62,6 +62,10 @@ Signals native cancellation.
 
 The PIN diagnostic and remaining retry count; zero retries can also mean unreported.
 
+#### Remarks
+
+Invalid-password results with a reported PIN diagnostic return that diagnostic and native retry count. Other native failures still throw.
+
 ### <a id="DSInternals_Win32_WebAuthn_AuthenticatorManagementSession_AuthenticatePinAsync_System_Security_SecureString_System_Threading_CancellationToken_"></a> AuthenticatePinAsync\(SecureString, CancellationToken\)
 
 Asynchronously authenticates the PIN to unlock authenticator management operations.
@@ -90,6 +94,40 @@ A task producing the PIN diagnostic and remaining retry count; zero retries can 
 
 Keep the caller-owned PIN alive until completion. Authentication is attempted once without automatic retries.
 
+### <a id="DSInternals_Win32_WebAuthn_AuthenticatorManagementSession_CancelFingerprintEnrollment_System_Threading_CancellationToken_"></a> CancelFingerprintEnrollment\(CancellationToken\)
+
+Cancels the fingerprint enrollment in progress. Succeeds with no effect when none is in progress.
+
+```csharp
+public void CancelFingerprintEnrollment(CancellationToken cancellationToken = default)
+```
+
+#### Parameters
+
+`cancellationToken` [CancellationToken](https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken)
+
+Signals native cancellation.
+
+### <a id="DSInternals_Win32_WebAuthn_AuthenticatorManagementSession_CancelFingerprintEnrollmentAsync_System_Threading_CancellationToken_"></a> CancelFingerprintEnrollmentAsync\(CancellationToken\)
+
+Asynchronously cancels the fingerprint enrollment in progress.
+
+```csharp
+public Task CancelFingerprintEnrollmentAsync(CancellationToken cancellationToken = default)
+```
+
+#### Parameters
+
+`cancellationToken` [CancellationToken](https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken)
+
+Cancels the operation.
+
+#### Returns
+
+ [Task](https://learn.microsoft.com/dotnet/api/system.threading.tasks.task)
+
+A task completing after the cancellation attempt.
+
 ### <a id="DSInternals_Win32_WebAuthn_AuthenticatorManagementSession_ChangePin_System_Security_SecureString_System_Security_SecureString_System_Threading_CancellationToken_"></a> ChangePin\(SecureString, SecureString, CancellationToken\)
 
 Changes a PIN directly without first submitting a separate authentication attempt.
@@ -117,6 +155,10 @@ Signals native cancellation.
  \([PinAuthenticationStatus](DSInternals.Win32.WebAuthn.PinAuthenticationStatus.md) [Status](https://learn.microsoft.com/dotnet/api/system.valuetuple\-dsinternals.win32.webauthn.pinauthenticationstatus,system.uint32\-.status), [uint](https://learn.microsoft.com/dotnet/api/system.uint32) [Retries](https://learn.microsoft.com/dotnet/api/system.valuetuple\-dsinternals.win32.webauthn.pinauthenticationstatus,system.uint32\-.retries)\)
 
 The PIN diagnostic and remaining retry count; zero retries can also mean unreported.
+
+#### Remarks
+
+Invalid-password results with a reported PIN diagnostic return that diagnostic and native retry count. Other native failures still throw.
 
 ### <a id="DSInternals_Win32_WebAuthn_AuthenticatorManagementSession_ChangePinAsync_System_Security_SecureString_System_Security_SecureString_System_Threading_CancellationToken_"></a> ChangePinAsync\(SecureString, SecureString, CancellationToken\)
 
@@ -258,6 +300,68 @@ Cancels the operation.
 
 A task completing after the enterprise attestation configuration attempt.
 
+### <a id="DSInternals_Win32_WebAuthn_AuthenticatorManagementSession_EnrollFingerprint_System_Boolean_System_TimeSpan_System_Threading_CancellationToken_"></a> EnrollFingerprint\(bool, TimeSpan, CancellationToken\)
+
+Submits one fingerprint enrollment sample. Authenticate explicitly first.
+
+```csharp
+public FingerprintEnrollmentResult EnrollFingerprint(bool beginNewEnrollment, TimeSpan timeout = default, CancellationToken cancellationToken = default)
+```
+
+#### Parameters
+
+`beginNewEnrollment` [bool](https://learn.microsoft.com/dotnet/api/system.boolean)
+
+True starts a new enrollment; false captures the next sample of the one in progress.
+
+`timeout` [TimeSpan](https://learn.microsoft.com/dotnet/api/system.timespan)
+
+Per-sample capture timeout; <xref href="System.TimeSpan.Zero" data-throw-if-not-resolved="false"></xref> requests the native default (about 20 seconds).
+
+`cancellationToken` [CancellationToken](https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken)
+
+Signals native cancellation.
+
+#### Returns
+
+ [FingerprintEnrollmentResult](DSInternals.Win32.WebAuthn.FingerprintEnrollmentResult.md)
+
+The sample feedback and the number of remaining samples.
+
+#### Remarks
+
+Call with <code class="paramref">beginNewEnrollment</code> set to true to start an enrollment, then false for each
+subsequent sample until the returned <xref href="DSInternals.Win32.WebAuthn.FingerprintEnrollmentResult.IsComplete" data-throw-if-not-resolved="false"></xref> is true. A reported
+non-good sample status is feedback to retake the sample and does not throw; only unreported failures throw.
+
+### <a id="DSInternals_Win32_WebAuthn_AuthenticatorManagementSession_EnrollFingerprintAsync_System_Boolean_System_TimeSpan_System_Threading_CancellationToken_"></a> EnrollFingerprintAsync\(bool, TimeSpan, CancellationToken\)
+
+Asynchronously submits one fingerprint enrollment sample.
+
+```csharp
+public Task<FingerprintEnrollmentResult> EnrollFingerprintAsync(bool beginNewEnrollment, TimeSpan timeout = default, CancellationToken cancellationToken = default)
+```
+
+#### Parameters
+
+`beginNewEnrollment` [bool](https://learn.microsoft.com/dotnet/api/system.boolean)
+
+True starts a new enrollment; false captures the next sample.
+
+`timeout` [TimeSpan](https://learn.microsoft.com/dotnet/api/system.timespan)
+
+Per-sample capture timeout; <xref href="System.TimeSpan.Zero" data-throw-if-not-resolved="false"></xref> requests the native default (about 20 seconds).
+
+`cancellationToken` [CancellationToken](https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken)
+
+Cancels the operation.
+
+#### Returns
+
+ [Task](https://learn.microsoft.com/dotnet/api/system.threading.tasks.task\-1)<[FingerprintEnrollmentResult](DSInternals.Win32.WebAuthn.FingerprintEnrollmentResult.md)\>
+
+A task producing the sample feedback and the number of remaining samples.
+
 ### <a id="DSInternals_Win32_WebAuthn_AuthenticatorManagementSession_GetCapabilities_System_Threading_CancellationToken_"></a> GetCapabilities\(CancellationToken\)
 
 Gets the selected authenticator's management capabilities and configuration.
@@ -386,6 +490,79 @@ The copied nullable PIN/configuration policy.
 
 This reads the session's context snapshot. It does not independently refresh state from the device.
 
+### <a id="DSInternals_Win32_WebAuthn_AuthenticatorManagementSession_RemoveAllFingerprints_System_Threading_CancellationToken_"></a> RemoveAllFingerprints\(CancellationToken\)
+
+Removes every enrolled fingerprint template from the selected authenticator. Authenticate explicitly first.
+
+```csharp
+public void RemoveAllFingerprints(CancellationToken cancellationToken = default)
+```
+
+#### Parameters
+
+`cancellationToken` [CancellationToken](https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken)
+
+Signals native cancellation.
+
+### <a id="DSInternals_Win32_WebAuthn_AuthenticatorManagementSession_RemoveAllFingerprintsAsync_System_Threading_CancellationToken_"></a> RemoveAllFingerprintsAsync\(CancellationToken\)
+
+Asynchronously removes every enrolled fingerprint template.
+
+```csharp
+public Task RemoveAllFingerprintsAsync(CancellationToken cancellationToken = default)
+```
+
+#### Parameters
+
+`cancellationToken` [CancellationToken](https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken)
+
+Cancels the operation.
+
+#### Returns
+
+ [Task](https://learn.microsoft.com/dotnet/api/system.threading.tasks.task)
+
+A task completing after the removal attempt.
+
+### <a id="DSInternals_Win32_WebAuthn_AuthenticatorManagementSession_ResetDevice_System_Threading_CancellationToken_"></a> ResetDevice\(CancellationToken\)
+
+Factory-resets the selected authenticator, irreversibly erasing all credentials, PIN, and biometrics.
+
+```csharp
+public void ResetDevice(CancellationToken cancellationToken = default)
+```
+
+#### Parameters
+
+`cancellationToken` [CancellationToken](https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken)
+
+Signals native cancellation.
+
+#### Remarks
+
+Most authenticators only accept a reset shortly after insertion, so the user may be prompted to remove and
+reinsert the device; Windows retries HID reselection. The session's context is refreshed to the reset state.
+
+### <a id="DSInternals_Win32_WebAuthn_AuthenticatorManagementSession_ResetDeviceAsync_System_Threading_CancellationToken_"></a> ResetDeviceAsync\(CancellationToken\)
+
+Asynchronously factory-resets the selected authenticator.
+
+```csharp
+public Task ResetDeviceAsync(CancellationToken cancellationToken = default)
+```
+
+#### Parameters
+
+`cancellationToken` [CancellationToken](https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken)
+
+Cancels the operation.
+
+#### Returns
+
+ [Task](https://learn.microsoft.com/dotnet/api/system.threading.tasks.task)
+
+A task completing after the reset attempt.
+
 ### <a id="DSInternals_Win32_WebAuthn_AuthenticatorManagementSession_SetAlwaysUv_System_Boolean_System_Threading_CancellationToken_"></a> SetAlwaysUv\(bool, CancellationToken\)
 
 Sets the state of Always Require User Verification.
@@ -493,6 +670,10 @@ Signals native cancellation.
  [PinAuthenticationStatus](DSInternals.Win32.WebAuthn.PinAuthenticationStatus.md)
 
 The PIN diagnostic reported by the operation.
+
+#### Remarks
+
+Invalid-password results with a reported PIN diagnostic return that diagnostic. Other native failures still throw.
 
 ### <a id="DSInternals_Win32_WebAuthn_AuthenticatorManagementSession_SetPinAsync_System_Security_SecureString_System_Threading_CancellationToken_"></a> SetPinAsync\(SecureString, CancellationToken\)
 

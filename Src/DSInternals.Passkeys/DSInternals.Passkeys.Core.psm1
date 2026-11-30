@@ -1,6 +1,38 @@
 ﻿# Needed for the [Microsoft.Graph.PowerShell.Models.IMicrosoftGraphWebauthnCredentialCreationOptions] type accepted by New-Passkey
 Import-Module -Name Microsoft.Graph.Identity.SignIns -ErrorAction Stop
 
+#region Constants
+
+# Length of randomly generated WebAuthn challenges, in bytes.
+# WebAuthn (13.4.3 Cryptographic Challenges) recommends at least 16 bytes.
+New-Variable -Name DefaultChallengeLength -Value ([int] 32) -Option Constant -Scope Script
+
+# Length of randomly generated user handles (user.id), in bytes.
+# WebAuthn limits user handles to 64 bytes.
+New-Variable -Name DefaultUserHandleLength -Value ([int] 32) -Option Constant -Scope Script
+
+# Timeout of WebAuthn registration and authentication ceremonies, and the range it is restricted to.
+# The default and the upper limit follow WebAuthn (15.1 Recommended Range for Ceremony Timeouts):
+# a default of 5 minutes and a recommended range of 5 to 10 minutes.
+New-Variable -Name DefaultCeremonyTimeout -Value ([timespan]::FromMinutes(5)) -Option Constant -Scope Script
+New-Variable -Name MinimumCeremonyTimeout -Value ([timespan]::FromSeconds(1)) -Option Constant -Scope Script
+New-Variable -Name MaximumCeremonyTimeout -Value ([timespan]::FromMinutes(10)) -Option Constant -Scope Script
+
+# Maximum time to wait for a security key to be inserted and touched during a management operation.
+# CTAP leaves the user action timeout to the authenticator: at least 10 seconds, with 30 seconds suggested.
+New-Variable -Name DefaultTouchTimeout -Value ([timespan]::FromSeconds(60)) -Option Constant -Scope Script
+
+# Grace period before the touch progress bar is drawn, so that operations needing no touch stay silent.
+New-Variable -Name TouchProgressDelay -Value ([timespan]::FromMilliseconds(250)) -Option Constant -Scope Script
+
+# Refresh interval of the touch progress bar, which also bounds the reaction time to Ctrl+C.
+New-Variable -Name TouchPollInterval -Value ([timespan]::FromMilliseconds(200)) -Option Constant -Scope Script
+
+# Time given to a canceled native operation to finish before it is reported as timed out.
+New-Variable -Name TouchCancellationGracePeriod -Value ([timespan]::FromSeconds(5)) -Option Constant -Scope Script
+
+#endregion Constants
+
 <#
 .SYNOPSIS
 Creates a new WebAuthn credential by driving the local authenticator.
@@ -174,7 +206,7 @@ Specifies the resident key (discoverable credential) requirement. Defaults to Re
 Specifies the attestation conveyance preference.
 
 .PARAMETER Timeout
-The timeout for the credential creation operation.
+The timeout for the credential creation operation, from 1 second to 10 minutes. The default is 5 minutes.
 
 .PARAMETER Hint
 An optional hint to the client about which authenticator type to use (e.g., SecurityKey, ClientDevice, Hybrid).
@@ -232,7 +264,7 @@ function Get-PasskeyCreationOptions
         [object] $UserId,
 
         [Parameter(Mandatory = $false)]
-        [object] $Challenge = (New-PasskeyRandomChallenge -Length 32),
+        [object] $Challenge = (New-PasskeyRandomChallenge -Length $script:DefaultChallengeLength),
 
         [Parameter(Mandatory = $false)]
         [ValidateNotNullOrEmpty()]
@@ -254,15 +286,13 @@ function Get-PasskeyCreationOptions
         [Parameter(Mandatory = $false)]
         [ValidateScript({
             if ($PSItem -is [TimeSpan]) {
-                [timespan] $min = New-TimeSpan -Seconds 1
-                [timespan] $max = New-TimeSpan -Minutes 10
-                return $PSItem -ge $min -and $PSItem -le $max
+                return $PSItem -ge $script:MinimumCeremonyTimeout -and $PSItem -le $script:MaximumCeremonyTimeout
             }
             else {
                 throw "Parameter must be a TimeSpan object."
             }
         })]
-        [timespan] $Timeout = (New-TimeSpan -Minutes 2),
+        [timespan] $Timeout = $script:DefaultCeremonyTimeout,
 
         [Parameter(Mandatory = $false)]
         [Alias("AuthenticatorType", "CredentialHint", "PublicKeyCredentialHint")]
@@ -276,7 +306,7 @@ function Get-PasskeyCreationOptions
         # Convert UserId parameter (accepts byte[] or Base64Url string); generate a random user handle if not provided
         [byte[]] $userIdBytes = ConvertFrom-Base64UrlParameter -InputObject $UserId
         if ($null -eq $userIdBytes -or $userIdBytes.Length -eq 0) {
-            $userIdBytes = New-PasskeyRandomChallenge -Length 32
+            $userIdBytes = New-PasskeyRandomChallenge -Length $script:DefaultUserHandleLength
         }
 
         # Fall back to UserName when no UserDisplayName is provided
@@ -364,7 +394,7 @@ Specifies the user verification requirement.
 Specifies the authenticator attachment type.
 
 .PARAMETER Timeout
-The timeout for the operation.
+The timeout for the operation. Values outside the range of 1 second to 10 minutes are adjusted to the nearest limit. The default is 5 minutes.
 
 .PARAMETER CredentialId
 An optional credential ID to test a specific credential. Accepts either a byte array or a Base64Url encoded string.
@@ -381,7 +411,7 @@ Test-Passkey -RelyingPartyId 'login.microsoft.com'
 Tests any passkey registered for login.microsoft.com with a random challenge.
 
 .EXAMPLE
-$challenge = Get-PasskeyRandomChallenge -Length 32
+$challenge = New-PasskeyRandomChallenge -Length 32
 Test-Passkey -RelyingPartyId 'login.microsoft.com' -Challenge $challenge
 
 Tests any passkey registered for login.microsoft.com with a specific challenge.
@@ -416,7 +446,7 @@ function Test-Passkey
         [string] $RelyingPartyId,
 
         [Parameter(Mandatory = $false)]
-        [object] $Challenge = (New-PasskeyRandomChallenge -Length 32),
+        [object] $Challenge = (New-PasskeyRandomChallenge -Length $script:DefaultChallengeLength),
 
         [Parameter(Mandatory = $false)]
         [DSInternals.Win32.WebAuthn.UserVerificationRequirement] $UserVerification = [DSInternals.Win32.WebAuthn.UserVerificationRequirement]::Preferred,
@@ -425,7 +455,7 @@ function Test-Passkey
         [DSInternals.Win32.WebAuthn.AuthenticatorAttachment] $AuthenticatorAttachment = [DSInternals.Win32.WebAuthn.AuthenticatorAttachment]::Any,
 
         [Parameter(Mandatory = $false)]
-        [timespan] $Timeout = (New-TimeSpan -Minutes 2),
+        [timespan] $Timeout = $script:DefaultCeremonyTimeout,
 
         [Parameter(Mandatory = $false)]
         [object] $CredentialId,
@@ -453,8 +483,10 @@ function Test-Passkey
             $allowCredentials += [DSInternals.Win32.WebAuthn.PublicKeyCredentialDescriptor]::new($credentialIdBytes)
         }
 
-        # Convert TimeSpan to milliseconds, while capping to [1, 10 minutes]
-        [int] $timeoutMilliseconds = [Math]::Max(1, [Math]::Min(10 * 60 * 1000, $Timeout.TotalMilliseconds))
+        # Convert TimeSpan to milliseconds, while clamping it to the supported ceremony timeout range
+        [int] $timeoutMilliseconds = [Math]::Max(
+            $script:MinimumCeremonyTimeout.TotalMilliseconds,
+            [Math]::Min($script:MaximumCeremonyTimeout.TotalMilliseconds, $Timeout.TotalMilliseconds))
 
         [DSInternals.Win32.WebAuthn.WebAuthnApi] $api = [DSInternals.Win32.WebAuthn.WebAuthnApi]::new()
 
@@ -541,7 +573,7 @@ function Test-PasskeyWindowsHelloForBusiness
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $false)]
-        [object] $Challenge = (New-PasskeyRandomChallenge -Length 32),
+        [object] $Challenge = (New-PasskeyRandomChallenge -Length $script:DefaultChallengeLength),
 
         [Parameter(Mandatory = $false)]
         [uint32] $SignatureCounter = 0,
@@ -653,7 +685,7 @@ Get-PasskeyPlatformAuthenticator | Where-Object { -not $PSItem.Locked }
 Lists only unlocked authenticators.
 
 .EXAMPLE
-Get-PasskeyPlatformAuthenticator | Format-Table -Prperty AuthenticatorName,Locked
+Get-PasskeyPlatformAuthenticator | Format-Table -Property AuthenticatorName,Locked
 
 Lists authenticator names and lock status in a table.
 
@@ -666,7 +698,7 @@ Get-PasskeyWindowsHello
 #>
 function Get-PasskeyPlatformAuthenticator
 {
-    [Alias('Get-PasskeyAuthenticator', 'GetPasskeyWindowsHelloAuthenticator')]
+    [Alias('Get-PasskeyAuthenticator', 'Get-PasskeyWindowsHelloAuthenticator')]
     [OutputType([DSInternals.Win32.WebAuthn.AuthenticatorDetails])]
     [CmdletBinding()]
     param()
@@ -862,7 +894,7 @@ Generates a random challenge to be used by WebAuthn.
 Returns a cryptographically random byte array of the requested length, suitable for use as a WebAuthn challenge during credential creation or assertion.
 
 .PARAMETER Length
-The length of the challenge in bytes.
+The length of the challenge in bytes, from 16 to 64. The default is 32.
 
 .EXAMPLE
 New-PasskeyRandomChallenge -Length 64
@@ -891,8 +923,9 @@ function New-PasskeyRandomChallenge
     [OutputType([byte[]])]
     param(
         [Parameter(Mandatory = $false)]
+        # WebAuthn recommends challenges of at least 16 bytes. Attribute arguments cannot reference variables.
         [ValidateRange(16, 64)]
-        [int] $Length = 32
+        [int] $Length = $script:DefaultChallengeLength
     )
 
     [byte[]] $challenge = [byte[]]::new($Length)
@@ -940,50 +973,255 @@ function ConvertFrom-Base64UrlParameter
 
 <#
 .SYNOPSIS
-Opens a session with a roaming authenticator for management operations.
+Shows a progress bar while an authenticator operation waits for the user to touch the security key.
 
 .DESCRIPTION
-Selects an authenticator once and returns an explicitly disposable session. The cmdlet does not authenticate or prompt for a PIN. Management uses private Windows APIs which may change between Windows releases.
+Internal helper that is not exported from the module. It starts an asynchronous authenticator operation and displays a countdown progress bar until the operation ends:
+- The operation completes (typically because the authenticator was touched) and its result, if any, is returned.
+- The operation fails and its original exception is rethrown.
+- The timeout elapses, in which case the operation is canceled and a TimeoutException is thrown.
+The operation is also canceled when the pipeline is stopped (Ctrl+C). No progress bar is drawn for operations that finish almost immediately.
 
-.PARAMETER Transports
-Optional transport mask used to select the authenticator.
+.PARAMETER Operation
+Script block that receives a CancellationToken as its only argument and returns the Task of the started operation.
+The script block runs in a child scope of this function, so it can read the caller's variables, except those hidden by this function's own parameters (Operation, Timeout, Activity, and Status).
+
+.PARAMETER Timeout
+Maximum time to wait for the operation before it is canceled. The default is 60 seconds.
+
+.PARAMETER Activity
+Progress bar title.
+
+.PARAMETER Status
+Instruction displayed to the user while waiting.
 
 .EXAMPLE
-$session = Open-PasskeyAuthenticatorSession
-try { Get-PasskeyAuthenticatorCapabilities -Session $session } finally { Close-PasskeyAuthenticatorSession $session }
+Wait-PasskeyAuthenticatorTouch -Timeout '00:00:30' -Operation { param($cancellationToken) $Session.ResetDeviceAsync($cancellationToken) }
 #>
-function Open-PasskeyAuthenticatorSession
+function Wait-PasskeyAuthenticatorTouch
 {
     [CmdletBinding()]
-    [OutputType([DSInternals.Win32.WebAuthn.AuthenticatorManagementSession])]
     param(
-        [Parameter(Position = 0)]
-        [DSInternals.Win32.WebAuthn.AuthenticatorTransport] $Transports = [DSInternals.Win32.WebAuthn.AuthenticatorTransport]::NoRestrictions
+        [Parameter(Mandatory = $true, Position = 0)]
+        [ValidateNotNull()]
+        [scriptblock] $Operation,
+
+        [Parameter()]
+        [ValidateScript({
+            if ($PSItem -le [timespan]::Zero) { throw "The timeout must be positive." }
+            return $true
+        })]
+        [timespan] $Timeout = $script:DefaultTouchTimeout,
+
+        [Parameter()]
+        [ValidateNotNullOrEmpty()]
+        [string] $Activity = 'Waiting for the security key',
+
+        [Parameter()]
+        [ValidateNotNullOrEmpty()]
+        [string] $Status = 'Touch your security key if it requests user presence.'
     )
 
+    [System.Threading.CancellationTokenSource] $touchCancellation = [System.Threading.CancellationTokenSource]::new()
+    [System.Threading.Tasks.Task] $touchTask = $null
+    [bool] $touchSettled = $false
+    [bool] $touchProgressShown = $false
+
     try {
-        return [DSInternals.Win32.WebAuthn.WebAuthnApi]::OpenAuthenticatorManagementSession(
-            $Transports)
+        $touchTask = & $Operation $touchCancellation.Token
+        if ($null -eq $touchTask) {
+            throw [System.InvalidOperationException]::new('The operation did not return a task to wait for.')
+        }
+
+        [System.Threading.Tasks.Task[]] $touchTasks = @($touchTask)
+        [System.Diagnostics.Stopwatch] $touchStopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+
+        # Give operations that need no user interaction a moment to finish before drawing anything.
+        $null = [System.Threading.Tasks.Task]::WaitAny($touchTasks, $script:TouchProgressDelay)
+
+        [bool] $touchTimedOut = $false
+        while (-not $touchTask.IsCompleted) {
+            [timespan] $touchRemaining = $Timeout - $touchStopwatch.Elapsed
+            if ($touchRemaining -le [timespan]::Zero) {
+                $touchTimedOut = $true
+                break
+            }
+
+            [int] $touchPercent = [System.Math]::Min(100, [int] (100 * $touchStopwatch.Elapsed.TotalMilliseconds / $Timeout.TotalMilliseconds))
+            [int] $touchSeconds = [int] [System.Math]::Min([int]::MaxValue, [System.Math]::Ceiling($touchRemaining.TotalSeconds))
+            Write-Progress -Activity $Activity -Status $Status -PercentComplete $touchPercent -SecondsRemaining $touchSeconds
+            $touchProgressShown = $true
+
+            # A short wait keeps the countdown current and the pipeline responsive to Ctrl+C.
+            $null = [System.Threading.Tasks.Task]::WaitAny($touchTasks, $script:TouchPollInterval)
+        }
+
+        if ($touchTimedOut) {
+            # Let the native operation observe the cancellation; a touch may still have won the race.
+            $touchCancellation.Cancel()
+            $null = [System.Threading.Tasks.Task]::WaitAny($touchTasks, $script:TouchCancellationGracePeriod)
+            if ($touchTask.Status -ne [System.Threading.Tasks.TaskStatus]::RanToCompletion) {
+                throw [System.TimeoutException]::new(
+                    ('The security key operation did not complete within {0:N0} seconds and was canceled.' -f $Timeout.TotalSeconds))
+            }
+        }
+
+        $touchSettled = $true
     }
-    catch {
-        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
-            $PSItem.Exception, $PSItem.Exception.Message,
-            [System.Management.Automation.ErrorCategory]::ResourceUnavailable, $Transports))
+    finally {
+        if (-not $touchSettled) {
+            # Timeout, failure to start, or a stopped pipeline: make sure the native operation is not left waiting.
+            try { $touchCancellation.Cancel() } catch { }
+        }
+        $touchCancellation.Dispose()
+        if ($touchProgressShown) {
+            Write-Progress -Activity $Activity -Completed
+        }
+    }
+
+    if ($touchTask.IsFaulted) {
+        [System.Exception] $touchFailure = $touchTask.Exception
+        if ($touchTask.Exception.InnerExceptions.Count -eq 1) {
+            $touchFailure = $touchTask.Exception.InnerException
+        }
+        throw $touchFailure
+    }
+
+    if ($touchTask.IsCanceled) {
+        throw [System.OperationCanceledException]::new('The security key operation was canceled.')
+    }
+
+    # Emit the result of Task<T>. A result-less task emits nothing, even if the runtime backs it with an internal placeholder result type.
+    $touchResult = $touchTask.GetAwaiter().GetResult()
+    if ($null -ne $touchResult -and $touchResult.GetType().IsVisible) {
+        $touchResult
     }
 }
 
 <#
 .SYNOPSIS
-Closes an authenticator management session.
+Translates a PIN diagnostic reported by an authenticator into a user-facing message.
 
-.PARAMETER Session
-The session returned by Open-PasskeyAuthenticatorSession.
+.DESCRIPTION
+Internal helper that is not exported from the module.
+
+.PARAMETER Status
+PIN diagnostic returned by the authenticator.
+
+.PARAMETER Retries
+Remaining PIN attempts reported by the authenticator. Zero can also mean that the count was not reported.
+#>
+function Get-PasskeyPinStatusMessage
+{
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory = $true, Position = 0)]
+        [DSInternals.Win32.WebAuthn.PinAuthenticationStatus] $Status,
+
+        [Parameter(Position = 1)]
+        [uint32] $Retries = 0
+    )
+
+    [string] $message = switch ($Status) {
+        ([DSInternals.Win32.WebAuthn.PinAuthenticationStatus]::PinRequired) {
+            'The authenticator requires a PIN.'
+        }
+        ([DSInternals.Win32.WebAuthn.PinAuthenticationStatus]::PinNotSet) {
+            'No PIN is configured on the authenticator. Use Set-PasskeyAuthenticatorPin to set one.'
+        }
+        ([DSInternals.Win32.WebAuthn.PinAuthenticationStatus]::PinVerificationFailed) {
+            'The PIN is incorrect.'
+        }
+        ([DSInternals.Win32.WebAuthn.PinAuthenticationStatus]::PinPolicyViolation) {
+            'The PIN does not meet the PIN policy of the authenticator.'
+        }
+        ([DSInternals.Win32.WebAuthn.PinAuthenticationStatus]::PinBlocked) {
+            'The PIN is blocked because too many incorrect PINs were entered. The authenticator must be reset before it can be used again.'
+        }
+        ([DSInternals.Win32.WebAuthn.PinAuthenticationStatus]::PowerCycleRequired) {
+            'Too many incorrect PINs were entered in a row. Remove and reinsert the authenticator before trying again.'
+        }
+        default {
+            "PIN authentication failed with status $Status."
+        }
+    }
+
+    if ($Status -eq [DSInternals.Win32.WebAuthn.PinAuthenticationStatus]::PinVerificationFailed -and $Retries -gt 0) {
+        $message += " Attempts remaining: $Retries."
+    }
+
+    return $message
+}
+
+<#
+.SYNOPSIS
+Creates a session with a roaming authenticator for management operations.
+
+.DESCRIPTION
+Selects an authenticator once and returns an explicitly disposable session. A progress bar is displayed while Windows waits for the security key to be inserted and touched. The cmdlet does not authenticate or prompt for a PIN. Management uses private Windows APIs which may change between Windows releases.
+This command is also available under the Open-PasskeyAuthenticatorSession alias.
+
+.PARAMETER Transports
+Optional transport mask used to select the authenticator.
+
+.PARAMETER Timeout
+Maximum time to wait for the security key to be selected by touch. The default is 60 seconds.
 
 .EXAMPLE
-Close-PasskeyAuthenticatorSession -Session $session
+$session = New-PasskeyAuthenticatorSession
+try { Get-PasskeyAuthenticatorCapabilities -Session $session } finally { Remove-PasskeyAuthenticatorSession $session }
 #>
-function Close-PasskeyAuthenticatorSession
+function New-PasskeyAuthenticatorSession
 {
+    [Alias('Open-PasskeyAuthenticatorSession')]
+    [CmdletBinding()]
+    [OutputType([DSInternals.Win32.WebAuthn.AuthenticatorManagementSession])]
+    param(
+        [Parameter(Position = 0)]
+        [DSInternals.Win32.WebAuthn.AuthenticatorTransport] $Transports = [DSInternals.Win32.WebAuthn.AuthenticatorTransport]::NoRestrictions,
+
+        [Parameter()]
+        [ValidateScript({
+            if ($PSItem -le [timespan]::Zero) { throw "The timeout must be positive." }
+            return $true
+        })]
+        [timespan] $Timeout = $script:DefaultTouchTimeout
+    )
+
+    try {
+        return Wait-PasskeyAuthenticatorTouch -Timeout $Timeout -Activity 'Selecting a security key' `
+            -Status 'Connect your security key and touch it to select it.' -Operation {
+                param($cancellationToken)
+                [DSInternals.Win32.WebAuthn.WebAuthnApi]::OpenAuthenticatorManagementSessionAsync($Transports, $cancellationToken)
+            }
+    }
+    catch {
+        [System.Management.Automation.ErrorCategory] $category = [System.Management.Automation.ErrorCategory]::ResourceUnavailable
+        if ($PSItem.Exception -is [System.TimeoutException]) {
+            $category = [System.Management.Automation.ErrorCategory]::OperationTimeout
+        }
+        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+            $PSItem.Exception, $PSItem.Exception.Message, $category, $Transports))
+    }
+}
+
+<#
+.SYNOPSIS
+Closes and disposes an authenticator management session.
+
+.DESCRIPTION
+Releases the selected authenticator session. This command is also available under the Close-PasskeyAuthenticatorSession alias.
+
+.PARAMETER Session
+The session returned by New-PasskeyAuthenticatorSession.
+
+.EXAMPLE
+Remove-PasskeyAuthenticatorSession -Session $session
+#>
+function Remove-PasskeyAuthenticatorSession
+{
+    [Alias('Close-PasskeyAuthenticatorSession')]
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true, Position = 0, ValueFromPipeline = $true)]
@@ -1002,51 +1240,120 @@ Authenticates to the selected authenticator using a PIN.
 
 .DESCRIPTION
 Authentication is explicit and consumes an authenticator PIN retry on failure.
+If the Session parameter is omitted, a session is opened automatically and, once unlocked, returned to the caller, who must close it with Remove-PasskeyAuthenticatorSession. The session is closed automatically if authentication fails. Nothing is returned when an existing session is supplied.
+If the PIN is supplied through the Pin parameter, it is submitted exactly once and a rejected PIN is reported as an error.
+If the Pin parameter is omitted, the PIN is requested interactively. After an incorrect PIN, the prompt is repeated for as long as the authenticator accepts further attempts. Enter an empty PIN or press Ctrl+C to stop. Repeated incorrect PINs can temporarily or permanently block the authenticator.
 If a command reports an uncertain outcome, dispose and reopen the session to select the authenticator and obtain fresh state before deciding whether to retry. Capability and PIN-policy reads on the same session use its last native context refresh and may be stale.
 
 .PARAMETER Session
-An existing authenticator session. If omitted, a session is opened automatically and closed after the command.
+An existing authenticator session. If omitted, a session is opened automatically and returned after it has been unlocked.
 
 .PARAMETER Pin
-The PIN as a SecureString.
+The PIN as a SecureString. If omitted, the PIN is requested interactively.
+
+.EXAMPLE
+$session = Unlock-PasskeyAuthenticatorSession
+try { Get-PasskeySecurityKey -Session $session } finally { Remove-PasskeyAuthenticatorSession -Session $session }
+
+Selects a security key, prompts for its PIN, and returns the unlocked session.
+
+.EXAMPLE
+Unlock-PasskeyAuthenticatorSession -Session $session
+
+Prompts for the PIN of an existing session and repeats the prompt after an incorrect PIN.
 
 .EXAMPLE
 Unlock-PasskeyAuthenticatorSession -Session $session -Pin (Read-Host 'Authenticator PIN' -AsSecureString)
 #>
 function Unlock-PasskeyAuthenticatorSession
 {
-    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Low')]
+    [OutputType([DSInternals.Win32.WebAuthn.AuthenticatorManagementSession])]
     param(
         [Parameter(Position = 0)]
         [ValidateNotNull()]
         [DSInternals.Win32.WebAuthn.AuthenticatorManagementSession] $Session,
 
-        [Parameter(Mandatory = $true, Position = 1)]
+        [Parameter(Position = 1)]
         [ValidateNotNull()]
         [System.Security.SecureString] $Pin
     )
 
     process {
         [bool] $ownsSession = -not $PSBoundParameters.ContainsKey('Session')
+        [bool] $promptForPin = -not $PSBoundParameters.ContainsKey('Pin')
+        [bool] $unlocked = $false
         if ($ownsSession) {
-            $Session = Open-PasskeyAuthenticatorSession -ErrorAction Stop
+            $Session = New-PasskeyAuthenticatorSession -ErrorAction Stop
         }
         try {
             if ($PSCmdlet.ShouldProcess('Selected authenticator', 'Authenticate with PIN')) {
                 try {
-                    $null = $Session.AuthenticatePin($Pin)
+                    [DSInternals.Win32.WebAuthn.PinAuthenticationStatus] $succeeded = [DSInternals.Win32.WebAuthn.PinAuthenticationStatus]::Unspecified
+                    [DSInternals.Win32.WebAuthn.PinAuthenticationStatus] $rejected = [DSInternals.Win32.WebAuthn.PinAuthenticationStatus]::PinVerificationFailed
+
+                    if (-not $promptForPin) {
+                        # A caller-supplied PIN is submitted exactly once.
+                        $result = $Session.AuthenticatePin($Pin)
+                        if ($result.Item1 -ne $succeeded) {
+                            throw [System.UnauthorizedAccessException]::new(
+                                (Get-PasskeyPinStatusMessage -Status $result.Item1 -Retries $result.Item2))
+                        }
+                    }
+                    else {
+                        # Zero can also mean that the authenticator did not report its retry counter.
+                        [uint32] $retries = 0
+                        try { $retries = $Session.Context.PinRetries } catch { $retries = 0 }
+
+                        while ($true) {
+                            [string] $prompt = 'Security key PIN'
+                            if ($retries -gt 0) {
+                                $prompt = "Security key PIN (attempts remaining: $retries)"
+                            }
+
+                            [System.Security.SecureString] $enteredPin = Read-Host -Prompt $prompt -AsSecureString
+                            try {
+                                if ($null -eq $enteredPin -or $enteredPin.Length -eq 0) {
+                                    throw [System.OperationCanceledException]::new('No PIN was entered. The authentication was canceled.')
+                                }
+                                $result = $Session.AuthenticatePin($enteredPin)
+                            }
+                            finally {
+                                if ($null -ne $enteredPin) { $enteredPin.Dispose() }
+                            }
+
+                            if ($result.Item1 -eq $succeeded) {
+                                break
+                            }
+
+                            $retries = $result.Item2
+                            [string] $pinMessage = Get-PasskeyPinStatusMessage -Status $result.Item1 -Retries $retries
+                            if ($result.Item1 -ne $rejected) {
+                                # The authenticator accepts no further attempts (blocked, power cycle required, no PIN set, ...).
+                                throw [System.UnauthorizedAccessException]::new($pinMessage)
+                            }
+                            Write-Warning -Message $pinMessage
+                        }
+                    }
                 }
                 catch {
                     $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
                         $PSItem.Exception, $PSItem.Exception.Message,
                         [System.Management.Automation.ErrorCategory]::SecurityError, $Session))
                 }
+                $unlocked = $true
             }
         }
         finally {
-            if ($ownsSession) {
-                Close-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
+            # A session opened here is only kept when it is handed to the caller unlocked.
+            if ($ownsSession -and -not $unlocked) {
+                Remove-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
             }
+        }
+
+        if ($ownsSession -and $unlocked) {
+            # Ownership passes to the caller, who closes the session with Remove-PasskeyAuthenticatorSession.
+            Write-Output $Session
         }
     }
 }
@@ -1090,7 +1397,7 @@ Get-PasskeyAuthenticatorCapabilities -Session $session
 function Get-PasskeyAuthenticatorCapabilities
 {
     [CmdletBinding()]
-    [OutputType([DSInternals.Win32.WebAuthn.AuthenticatorManagementCapabilities])]
+    [OutputType([DSInternals.Win32.WebAuthn.ManagementContext])]
     param(
         [Parameter(Position = 0)]
         [ValidateNotNull()]
@@ -1100,10 +1407,10 @@ function Get-PasskeyAuthenticatorCapabilities
     process {
         [bool] $ownsSession = -not $PSBoundParameters.ContainsKey('Session')
         if ($ownsSession) {
-            $Session = Open-PasskeyAuthenticatorSession -ErrorAction Stop
+            $Session = New-PasskeyAuthenticatorSession -ErrorAction Stop
         }
         try {
-            try { $Session.GetCapabilities() }
+            try { $Session.Context }
             catch {
                 $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
                     $PSItem.Exception, $PSItem.Exception.Message,
@@ -1112,7 +1419,7 @@ function Get-PasskeyAuthenticatorCapabilities
         }
         finally {
             if ($ownsSession) {
-                Close-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
+                Remove-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
             }
         }
     }
@@ -1144,10 +1451,10 @@ function Get-PasskeyAuthenticatorPinPolicy
     process {
         [bool] $ownsSession = -not $PSBoundParameters.ContainsKey('Session')
         if ($ownsSession) {
-            $Session = Open-PasskeyAuthenticatorSession -ErrorAction Stop
+            $Session = New-PasskeyAuthenticatorSession -ErrorAction Stop
         }
         try {
-            try { $Session.GetPinPolicy() }
+            try { $Session.Context.PinPolicy }
             catch {
                 $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
                     $PSItem.Exception, $PSItem.Exception.Message,
@@ -1156,7 +1463,7 @@ function Get-PasskeyAuthenticatorPinPolicy
         }
         finally {
             if ($ownsSession) {
-                Close-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
+                Remove-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
             }
         }
     }
@@ -1166,8 +1473,19 @@ function Get-PasskeyAuthenticatorPinPolicy
 .SYNOPSIS
 Lists resident (discoverable) credentials on the selected authenticator.
 
+.DESCRIPTION
+Listing credentials requires PIN authentication. If the Session parameter is omitted, a session is opened, unlocked through Unlock-PasskeyAuthenticatorSession, and closed after the command. An existing session is used as it is and must already be unlocked; the Pin parameter cannot be combined with the Session parameter.
+
 .PARAMETER Session
-An existing authenticator session. If omitted, a session is opened automatically and closed after the command.
+An existing, already unlocked authenticator session. If omitted, a session is opened and unlocked automatically and closed after the command.
+
+.PARAMETER Pin
+The PIN used to unlock the automatically opened session, passed through to Unlock-PasskeyAuthenticatorSession. If omitted, the PIN is requested interactively.
+
+.EXAMPLE
+Get-PasskeySecurityKey
+
+Selects a security key, prompts for its PIN, and lists its discoverable credentials.
 
 .EXAMPLE
 Get-PasskeySecurityKey -Session $session
@@ -1177,22 +1495,43 @@ Get-PasskeyWindowsHello
 
 .LINK
 Remove-PasskeySecurityKey
+
+.LINK
+Unlock-PasskeyAuthenticatorSession
 #>
 function Get-PasskeySecurityKey
 {
-    [CmdletBinding()]
+    [CmdletBinding(DefaultParameterSetName = 'NewSession')]
     [OutputType([DSInternals.Win32.WebAuthn.DiscoverableCredentialDetails])]
     param(
-        [Parameter(Position = 0)]
+        [Parameter(Position = 0, ParameterSetName = 'ExistingSession')]
         [ValidateNotNull()]
-        [DSInternals.Win32.WebAuthn.AuthenticatorManagementSession] $Session
+        [DSInternals.Win32.WebAuthn.AuthenticatorManagementSession] $Session,
+
+        [Parameter(ParameterSetName = 'NewSession')]
+        [ValidateNotNull()]
+        [System.Security.SecureString] $Pin
     )
 
     process {
         [bool] $ownsSession = -not $PSBoundParameters.ContainsKey('Session')
+
         if ($ownsSession) {
-            $Session = Open-PasskeyAuthenticatorSession -ErrorAction Stop
+            # An omitted PIN is requested interactively by Unlock-PasskeyAuthenticatorSession.
+            [hashtable] $unlockParameters = @{}
+            if ($PSBoundParameters.ContainsKey('Pin')) {
+                $unlockParameters['Pin'] = $Pin
+            }
+
+            # Listing credentials requires PIN authentication, so the owned session is opened already unlocked.
+            $unlockedSession = Unlock-PasskeyAuthenticatorSession @unlockParameters -ErrorAction Stop
+            if ($null -eq $unlockedSession) {
+                # The authentication was skipped (-WhatIf or a declined confirmation) and the session is already closed.
+                return
+            }
+            $Session = $unlockedSession
         }
+
         try {
             try {
                 foreach ($credential in $Session.GetCredentials()) {
@@ -1207,7 +1546,7 @@ function Get-PasskeySecurityKey
         }
         finally {
             if ($ownsSession) {
-                Close-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
+                Remove-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
             }
         }
     }
@@ -1260,7 +1599,7 @@ function Remove-PasskeySecurityKey
     begin {
         [bool] $ownsSession = -not $PSBoundParameters.ContainsKey('Session')
         if ($ownsSession) {
-            $Session = Open-PasskeyAuthenticatorSession -ErrorAction Stop
+            $Session = New-PasskeyAuthenticatorSession -ErrorAction Stop
         }
     }
 
@@ -1294,7 +1633,7 @@ function Remove-PasskeySecurityKey
         }
         finally {
             if ($ownsSession -and -not $completed) {
-                Close-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
+                Remove-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
                 $ownsSession = $false
             }
         }
@@ -1302,7 +1641,7 @@ function Remove-PasskeySecurityKey
 
     end {
         if ($ownsSession) {
-            Close-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
+            Remove-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
         }
     }
 }
@@ -1312,7 +1651,7 @@ function Remove-PasskeySecurityKey
 Sets or changes the PIN for the selected authenticator.
 
 .DESCRIPTION
-The initial-PIN parameter set installs a PIN. The change-PIN parameter set changes an existing PIN. Both operations are sensitive and require confirmation. PINs must be supplied explicitly as SecureString values; no prompt is generated.
+The initial-PIN parameter set installs a PIN. The change-PIN parameter set changes an existing PIN. PINs must be supplied explicitly as SecureString values; no prompt is generated. A progress bar is displayed if the authenticator waits for a touch.
 If a command reports an uncertain outcome, dispose and reopen the session to select the authenticator and obtain fresh state before deciding whether to retry. Capability and PIN-policy reads on the same session use its last native context refresh and may be stale.
 
 .PARAMETER Session
@@ -1329,7 +1668,7 @@ Set-PasskeyAuthenticatorPin -Session $session -NewPin (Read-Host 'New PIN' -AsSe
 #>
 function Set-PasskeyAuthenticatorPin
 {
-    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High', DefaultParameterSetName = 'Initial')]
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Low', DefaultParameterSetName = 'Initial')]
     param(
         [Parameter(Position = 0)]
         [ValidateNotNull()]
@@ -1348,16 +1687,33 @@ function Set-PasskeyAuthenticatorPin
     process {
         [bool] $ownsSession = -not $PSBoundParameters.ContainsKey('Session')
         if ($ownsSession) {
-            $Session = Open-PasskeyAuthenticatorSession -ErrorAction Stop
+            $Session = New-PasskeyAuthenticatorSession -ErrorAction Stop
         }
         try {
             if ($PSCmdlet.ShouldProcess('Selected authenticator', 'Set authenticator PIN')) {
                 try {
+                    [DSInternals.Win32.WebAuthn.PinAuthenticationStatus] $pinStatus = [DSInternals.Win32.WebAuthn.PinAuthenticationStatus]::Unspecified
+                    [uint32] $pinRetries = 0
+
                     if ($PSCmdlet.ParameterSetName -eq 'Change') {
-                        $null = $Session.ChangePin($CurrentPin, $NewPin)
+                        $pinResult = Wait-PasskeyAuthenticatorTouch -Activity 'Changing the security key PIN' -Operation {
+                            param($cancellationToken)
+                            $Session.ChangePinAsync($CurrentPin, $NewPin, $cancellationToken)
+                        }
+                        $pinStatus = $pinResult.Item1
+                        $pinRetries = $pinResult.Item2
                     }
                     else {
-                        $null = $Session.SetPin($NewPin)
+                        $pinStatus = Wait-PasskeyAuthenticatorTouch -Activity 'Setting the security key PIN' -Operation {
+                            param($cancellationToken)
+                            $Session.SetPinAsync($NewPin, $cancellationToken)
+                        }
+                    }
+
+                    # The authenticator reports a rejected PIN as a diagnostic instead of a failure.
+                    if ($pinStatus -ne [DSInternals.Win32.WebAuthn.PinAuthenticationStatus]::Unspecified) {
+                        throw [System.UnauthorizedAccessException]::new(
+                            (Get-PasskeyPinStatusMessage -Status $pinStatus -Retries $pinRetries))
                     }
                 }
                 catch {
@@ -1369,7 +1725,7 @@ function Set-PasskeyAuthenticatorPin
         }
         finally {
             if ($ownsSession) {
-                Close-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
+                Remove-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
             }
         }
     }
@@ -1399,13 +1755,15 @@ Set-PasskeyAuthenticatorPinPolicy -Session $session -MinimumPinLength 8 -Relying
 #>
 function Set-PasskeyAuthenticatorPinPolicy
 {
-    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
     param(
         [Parameter(Position = 0)]
         [ValidateNotNull()]
         [DSInternals.Win32.WebAuthn.AuthenticatorManagementSession] $Session,
 
         [Parameter()]
+        # CTAP PIN composition limits: at least 4 code points and at most 63 UTF-8 bytes, as also enforced by the library.
+        # Attribute arguments cannot reference variables.
         [ValidateRange(4, 63)]
         [Nullable[uint32]] $MinimumPinLength = $null,
 
@@ -1420,12 +1778,15 @@ function Set-PasskeyAuthenticatorPinPolicy
     process {
         [bool] $ownsSession = -not $PSBoundParameters.ContainsKey('Session')
         if ($ownsSession) {
-            $Session = Open-PasskeyAuthenticatorSession -ErrorAction Stop
+            $Session = New-PasskeyAuthenticatorSession -ErrorAction Stop
         }
         try {
             if ($PSCmdlet.ShouldProcess('Selected authenticator', 'Set authenticator PIN policy')) {
                 try {
-                    $Session.SetPinPolicy($MinimumPinLength, $ForcePinChange.IsPresent, $RelyingPartyId)
+                    $null = Wait-PasskeyAuthenticatorTouch -Activity 'Updating the security key PIN policy' -Operation {
+                        param($cancellationToken)
+                        $Session.SetPinPolicyAsync($MinimumPinLength, $ForcePinChange.IsPresent, $RelyingPartyId, $cancellationToken)
+                    }
                 }
                 catch {
                     $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
@@ -1436,7 +1797,7 @@ function Set-PasskeyAuthenticatorPinPolicy
         }
         finally {
             if ($ownsSession) {
-                Close-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
+                Remove-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
             }
         }
     }
@@ -1447,7 +1808,7 @@ function Set-PasskeyAuthenticatorPinPolicy
 Enables Always Require User Verification or enterprise attestation on the selected authenticator.
 
 .DESCRIPTION
-This sensitive configuration change requires confirmation and may be irreversible. Authenticate explicitly with Unlock-PasskeyAuthenticatorSession first if required. If the command reports an uncertain mutation outcome, do not retry based on capability or policy reads from the same session: it may hold stale context. Dispose and reopen it to select the authenticator and obtain fresh state first.
+This sensitive configuration change may be irreversible. Authenticate explicitly with Unlock-PasskeyAuthenticatorSession first if required. If the command reports an uncertain mutation outcome, do not retry based on capability or policy reads from the same session: it may hold stale context. Dispose and reopen it to select the authenticator and obtain fresh state first.
 
 .PARAMETER Session
 An existing authenticator session. If omitted, a session is opened automatically and closed after the command.
@@ -1463,7 +1824,7 @@ Set-PasskeyAuthenticatorConfiguration -Session $session -AlwaysUv
 #>
 function Set-PasskeyAuthenticatorConfiguration
 {
-    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High', DefaultParameterSetName = 'AlwaysUv')]
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium', DefaultParameterSetName = 'AlwaysUv')]
     param(
         [Parameter(Position = 0)]
         [ValidateNotNull()]
@@ -1479,17 +1840,23 @@ function Set-PasskeyAuthenticatorConfiguration
     process {
         [bool] $ownsSession = -not $PSBoundParameters.ContainsKey('Session')
         if ($ownsSession) {
-            $Session = Open-PasskeyAuthenticatorSession -ErrorAction Stop
+            $Session = New-PasskeyAuthenticatorSession -ErrorAction Stop
         }
         try {
             [string] $operation = if ($PSCmdlet.ParameterSetName -eq 'AlwaysUv') { 'Enable Always Require User Verification' } else { 'Enable enterprise attestation' }
             if ($PSCmdlet.ShouldProcess('Selected authenticator', $operation)) {
                 try {
                     if ($PSCmdlet.ParameterSetName -eq 'AlwaysUv') {
-                        $Session.SetAlwaysUv($true)
+                        $null = Wait-PasskeyAuthenticatorTouch -Activity 'Enabling Always Require User Verification' -Operation {
+                            param($cancellationToken)
+                            $Session.SetAlwaysUvAsync($true, $cancellationToken)
+                        }
                     }
                     else {
-                        $Session.EnableEnterpriseAttestation()
+                        $null = Wait-PasskeyAuthenticatorTouch -Activity 'Enabling enterprise attestation' -Operation {
+                            param($cancellationToken)
+                            $Session.EnableEnterpriseAttestationAsync($cancellationToken)
+                        }
                     }
                 }
                 catch {
@@ -1501,7 +1868,7 @@ function Set-PasskeyAuthenticatorConfiguration
         }
         finally {
             if ($ownsSession) {
-                Close-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
+                Remove-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
             }
         }
     }
@@ -1533,7 +1900,7 @@ function Get-PasskeyAuthenticatorLargeBlob
     process {
         [bool] $ownsSession = -not $PSBoundParameters.ContainsKey('Session')
         if ($ownsSession) {
-            $Session = Open-PasskeyAuthenticatorSession -ErrorAction Stop
+            $Session = New-PasskeyAuthenticatorSession -ErrorAction Stop
         }
         try {
             try {
@@ -1550,7 +1917,7 @@ function Get-PasskeyAuthenticatorLargeBlob
         }
         finally {
             if ($ownsSession) {
-                Close-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
+                Remove-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
             }
         }
     }
@@ -1587,7 +1954,7 @@ Set-PasskeyAuthenticatorLargeBlob -Session $session -Data $store
 #>
 function Set-PasskeyAuthenticatorLargeBlob
 {
-    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
     param(
         [Parameter(Position = 0)]
         [ValidateNotNull()]
@@ -1601,7 +1968,7 @@ function Set-PasskeyAuthenticatorLargeBlob
     process {
         [bool] $ownsSession = -not $PSBoundParameters.ContainsKey('Session')
         if ($ownsSession) {
-            $Session = Open-PasskeyAuthenticatorSession -ErrorAction Stop
+            $Session = New-PasskeyAuthenticatorSession -ErrorAction Stop
         }
         try {
             if ($PSCmdlet.ShouldProcess('Selected authenticator', 'Replace complete large-blob store')) {
@@ -1617,7 +1984,205 @@ function Set-PasskeyAuthenticatorLargeBlob
         }
         finally {
             if ($ownsSession) {
-                Close-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
+                Remove-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
+            }
+        }
+    }
+}
+
+<#
+.SYNOPSIS
+Enrolls a fingerprint on the selected authenticator.
+
+.DESCRIPTION
+Performs an interactive fingerprint enrollment, capturing samples one at a time until the authenticator reports that enrollment is complete. Touch the fingerprint sensor when prompted; each capture returns quality feedback. The authenticator must support biometric enrollment and usually requires prior PIN authentication (see Unlock-PasskeyAuthenticatorSession). If the command is interrupted or fails mid-enrollment, the in-progress enrollment is cancelled. Per-sample feedback appears as progress; the final FingerprintEnrollmentResult is returned.
+
+.PARAMETER Session
+An existing authenticator session. If omitted, a session is opened automatically and closed after the command.
+
+.PARAMETER Timeout
+Per-sample capture timeout. Zero (the default) requests the authenticator's native default.
+
+.EXAMPLE
+Unlock-PasskeyAuthenticatorSession -Session $session -Pin $pin
+Add-PasskeyAuthenticatorFingerprint -Session $session
+
+.LINK
+Clear-PasskeyAuthenticatorFingerprint
+#>
+function Add-PasskeyAuthenticatorFingerprint
+{
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Low')]
+    [OutputType([DSInternals.Win32.WebAuthn.FingerprintEnrollmentResult])]
+    param(
+        [Parameter(Position = 0)]
+        [ValidateNotNull()]
+        [DSInternals.Win32.WebAuthn.AuthenticatorManagementSession] $Session,
+
+        [Parameter()]
+        [ValidateScript({
+            if ($PSItem -lt [timespan]::Zero) { throw "The timeout must not be negative." }
+            return $true
+        })]
+        [timespan] $Timeout = [timespan]::Zero
+    )
+
+    process {
+        [bool] $ownsSession = -not $PSBoundParameters.ContainsKey('Session')
+        if ($ownsSession) {
+            $Session = New-PasskeyAuthenticatorSession -ErrorAction Stop
+        }
+        try {
+            if ($PSCmdlet.ShouldProcess('Selected authenticator', 'Enroll fingerprint')) {
+                [bool] $enrollmentStarted = $false
+                try {
+                    [uint32] $totalSamples = 0
+                    try { $totalSamples = $Session.Context.MaximumFingerprintCaptureSamples } catch { $totalSamples = 0 }
+
+                    # Prompt for the first sample; later prompts carry the feedback from the previous one.
+                    Write-Progress -Activity 'Enrolling fingerprint' -Status 'Touch the fingerprint sensor of your security key.' -PercentComplete $(if ($totalSamples -gt 0) { 0 } else { -1 })
+
+                    $result = $Session.EnrollFingerprint($true, $Timeout)
+                    $enrollmentStarted = $true
+                    while ($true) {
+                        [int] $captured = if ($totalSamples -gt 0 -and $result.RemainingSamples -le $totalSamples) { $totalSamples - $result.RemainingSamples } else { 0 }
+                        [int] $percent = if ($totalSamples -gt 0) { [int](100 * $captured / $totalSamples) } else { -1 }
+                        Write-Progress -Activity 'Enrolling fingerprint' -Status ("Last sample: {0}; {1} more required. Touch the fingerprint sensor again." -f $result.LastSampleStatus, $result.RemainingSamples) -PercentComplete $percent
+                        if ($result.IsComplete) { break }
+                        $result = $Session.EnrollFingerprint($false, $Timeout)
+                    }
+                    $enrollmentStarted = $false
+                    Write-Progress -Activity 'Enrolling fingerprint' -Completed
+                    Write-Output $result
+                }
+                catch {
+                    if ($enrollmentStarted) {
+                        try { $Session.CancelFingerprintEnrollment() } catch { }
+                    }
+                    Write-Progress -Activity 'Enrolling fingerprint' -Completed
+                    $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+                        $PSItem.Exception, $PSItem.Exception.Message,
+                        [System.Management.Automation.ErrorCategory]::WriteError, $Session))
+                }
+            }
+        }
+        finally {
+            if ($ownsSession) {
+                Remove-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
+            }
+        }
+    }
+}
+
+<#
+.SYNOPSIS
+Removes all enrolled fingerprints from the selected authenticator.
+
+.DESCRIPTION
+Deletes every fingerprint template on the authenticator. This is destructive and requires confirmation unless -Confirm:$false is specified. The authenticator usually requires prior PIN authentication.
+
+.PARAMETER Session
+An existing authenticator session. If omitted, a session is opened automatically and closed after the command.
+
+.EXAMPLE
+Clear-PasskeyAuthenticatorFingerprint -Session $session
+
+.LINK
+Add-PasskeyAuthenticatorFingerprint
+#>
+function Clear-PasskeyAuthenticatorFingerprint
+{
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    param(
+        [Parameter(Position = 0)]
+        [ValidateNotNull()]
+        [DSInternals.Win32.WebAuthn.AuthenticatorManagementSession] $Session
+    )
+
+    process {
+        [bool] $ownsSession = -not $PSBoundParameters.ContainsKey('Session')
+        if ($ownsSession) {
+            $Session = New-PasskeyAuthenticatorSession -ErrorAction Stop
+        }
+        try {
+            if ($PSCmdlet.ShouldProcess('Selected authenticator', 'Remove all enrolled fingerprints')) {
+                try {
+                    $Session.RemoveAllFingerprints()
+                }
+                catch {
+                    $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+                        $PSItem.Exception, $PSItem.Exception.Message,
+                        [System.Management.Automation.ErrorCategory]::WriteError, $Session))
+                }
+            }
+        }
+        finally {
+            if ($ownsSession) {
+                Remove-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
+            }
+        }
+    }
+}
+
+<#
+.SYNOPSIS
+Factory-resets the selected authenticator.
+
+.DESCRIPTION
+Irreversibly erases all credentials, the PIN, and enrolled biometrics, returning the authenticator to its factory state. Most authenticators only accept a reset shortly after insertion, so you may be prompted to remove and reinsert the device. This is highly destructive and requires confirmation unless -Confirm:$false is specified. A progress bar is displayed while the authenticator waits for the touch that confirms the reset.
+
+.PARAMETER Session
+An existing authenticator session. If omitted, a session is opened automatically and closed after the command.
+
+.PARAMETER Timeout
+Maximum time to wait for the reset to be confirmed by touching the authenticator. The default is 60 seconds.
+
+.EXAMPLE
+Reset-PasskeyAuthenticator -Session $session
+
+.LINK
+Remove-PasskeySecurityKey
+#>
+function Reset-PasskeyAuthenticator
+{
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    param(
+        [Parameter(Position = 0)]
+        [ValidateNotNull()]
+        [DSInternals.Win32.WebAuthn.AuthenticatorManagementSession] $Session,
+
+        [Parameter()]
+        [ValidateScript({
+            if ($PSItem -le [timespan]::Zero) { throw "The timeout must be positive." }
+            return $true
+        })]
+        [timespan] $Timeout = $script:DefaultTouchTimeout
+    )
+
+    process {
+        [bool] $ownsSession = -not $PSBoundParameters.ContainsKey('Session')
+        if ($ownsSession) {
+            $Session = New-PasskeyAuthenticatorSession -ErrorAction Stop
+        }
+        try {
+            if ($PSCmdlet.ShouldProcess('Selected authenticator', 'Factory-reset authenticator (erases all credentials, PIN, and biometrics)')) {
+                try {
+                    $null = Wait-PasskeyAuthenticatorTouch -Timeout $Timeout -Activity 'Resetting the security key' `
+                        -Status 'Touch your security key to confirm the factory reset. Remove and reinsert it first if it does not blink.' -Operation {
+                            param($cancellationToken)
+                            $Session.ResetDeviceAsync($cancellationToken)
+                        }
+                }
+                catch {
+                    $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+                        $PSItem.Exception, $PSItem.Exception.Message,
+                        [System.Management.Automation.ErrorCategory]::WriteError, $Session))
+                }
+            }
+        }
+        finally {
+            if ($ownsSession) {
+                Remove-PasskeyAuthenticatorSession -Session $Session -ErrorAction Stop
             }
         }
     }

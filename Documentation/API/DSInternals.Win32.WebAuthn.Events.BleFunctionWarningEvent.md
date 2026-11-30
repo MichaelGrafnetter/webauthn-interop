@@ -36,6 +36,7 @@ public sealed class BleFunctionWarningEvent : WebAuthnEvent
 ## Remarks
 
 <p>Sample event data:</p>
+
 <pre><code class="lang-csharp">&lt;EventData&gt;
   &lt;Data Name="Function"&gt;BleGetAssertion&lt;/Data&gt;
   &lt;Data Name="Location"&gt;ConnectDevice&lt;/Data&gt;

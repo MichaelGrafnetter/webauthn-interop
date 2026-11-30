@@ -2,23 +2,23 @@
 <helpItems schema="maml" xmlns="http://msh">
   <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp">
     <command:details>
-      <command:name>Close-PasskeyAuthenticatorSession</command:name>
-      <command:verb>Close</command:verb>
-      <command:noun>PasskeyAuthenticatorSession</command:noun>
+      <command:name>Add-PasskeyAuthenticatorFingerprint</command:name>
+      <command:verb>Add</command:verb>
+      <command:noun>PasskeyAuthenticatorFingerprint</command:noun>
       <maml:description>
-        <maml:para>Disposes an authenticator management session.</maml:para>
+        <maml:para>Enrolls a fingerprint on the selected authenticator.</maml:para>
       </maml:description>
     </command:details>
     <maml:description>
-      <maml:para>Releases the selected authenticator session. Use `finally` to ensure the session is closed. Snapshot and credential data already returned by the session remains independent of the disposed native resources.</maml:para>
+      <maml:para>Performs an interactive fingerprint enrollment, capturing samples one at a time until the authenticator reports that enrollment is complete. Touch the fingerprint sensor when prompted; each capture returns quality feedback. The authenticator must support biometric enrollment and usually requires prior PIN authentication (see `Unlock-PasskeyAuthenticatorSession`). If the command is interrupted or fails mid-enrollment, the in-progress enrollment is cancelled. Per-sample feedback appears as progress; the final `FingerprintEnrollmentResult` is returned. `-WhatIf` prevents dispatch to the authenticator.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
-        <maml:name>Close-PasskeyAuthenticatorSession</maml:name>
-        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue)" position="1" aliases="none">
+        <maml:name>Add-PasskeyAuthenticatorFingerprint</maml:name>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="1" aliases="none">
           <maml:name>Session</maml:name>
           <maml:description>
-            <maml:para>Session returned by `Open-PasskeyAuthenticatorSession`.</maml:para>
+            <maml:para>An existing authenticator session. If omitted, a session is opened automatically and closed after the command.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">AuthenticatorManagementSession</command:parameterValue>
           <dev:type>
@@ -27,13 +27,47 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>Timeout</maml:name>
+          <maml:description>
+            <maml:para>Per-sample capture timeout. Zero (the default) requests the authenticator's native default. Negative values are rejected.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">TimeSpan</command:parameterValue>
+          <dev:type>
+            <maml:name>TimeSpan</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>[timespan]::Zero</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="cf">
+          <maml:name>Confirm</maml:name>
+          <maml:description>
+            <maml:para>Prompts you for confirmation before running the cmdlet.</maml:para>
+          </maml:description>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>False</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="wi">
+          <maml:name>WhatIf</maml:name>
+          <maml:description>
+            <maml:para>Shows what would happen if the cmdlet runs. The cmdlet is not run.</maml:para>
+          </maml:description>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>False</dev:defaultValue>
+        </command:parameter>
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue)" position="1" aliases="none">
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="1" aliases="none">
         <maml:name>Session</maml:name>
         <maml:description>
-          <maml:para>Session returned by `Open-PasskeyAuthenticatorSession`.</maml:para>
+          <maml:para>An existing authenticator session. If omitted, a session is opened automatically and closed after the command.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="false">AuthenticatorManagementSession</command:parameterValue>
         <dev:type>
@@ -42,18 +76,71 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>Timeout</maml:name>
+        <maml:description>
+          <maml:para>Per-sample capture timeout. Zero (the default) requests the authenticator's native default. Negative values are rejected.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">TimeSpan</command:parameterValue>
+        <dev:type>
+          <maml:name>TimeSpan</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>[timespan]::Zero</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="cf">
+        <maml:name>Confirm</maml:name>
+        <maml:description>
+          <maml:para>Prompts you for confirmation before running the cmdlet.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="wi">
+        <maml:name>WhatIf</maml:name>
+        <maml:description>
+          <maml:para>Shows what would happen if the cmdlet runs. The cmdlet is not run.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
     </command:parameters>
     <command:inputTypes />
-    <command:returnValues />
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>DSInternals.Win32.WebAuthn.FingerprintEnrollmentResult</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para></maml:para>
+        </maml:description>
+      </command:returnValue>
+    </command:returnValues>
     <maml:alertSet>
       <maml:alert>
-        <maml:para></maml:para>
+        <maml:para>A session opened implicitly by this command is not authenticated. Open and unlock a session explicitly when the authenticator requires a PIN for biometric enrollment.</maml:para>
       </maml:alert>
     </maml:alertSet>
     <command:examples>
       <command:example>
         <maml:title>-------------------------- EXAMPLE 1 --------------------------</maml:title>
-        <dev:code>Close-PasskeyAuthenticatorSession -Session $session</dev:code>
+        <dev:code>Unlock-PasskeyAuthenticatorSession -Session $session -Pin (Read-Host 'PIN' -AsSecureString)
+Add-PasskeyAuthenticatorFingerprint -Session $session</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>-------------------------- EXAMPLE 2 --------------------------</maml:title>
+        <dev:code>Add-PasskeyAuthenticatorFingerprint -Session $session -Timeout ([timespan]::FromSeconds(30))</dev:code>
         <dev:remarks>
           <maml:para></maml:para>
         </dev:remarks>
@@ -62,7 +149,139 @@
     <command:relatedLinks>
       <maml:navigationLink>
         <maml:linkText>Online Version:</maml:linkText>
-        <maml:uri>https://github.com/MichaelGrafnetter/webauthn-interop/tree/main/Documentation/PowerShell/Close-PasskeyAuthenticatorSession.md</maml:uri>
+        <maml:uri>https://github.com/MichaelGrafnetter/webauthn-interop/tree/main/Documentation/PowerShell/Add-PasskeyAuthenticatorFingerprint.md</maml:uri>
+      </maml:navigationLink>
+      <maml:navigationLink>
+        <maml:linkText>Clear-PasskeyAuthenticatorFingerprint</maml:linkText>
+        <maml:uri></maml:uri>
+      </maml:navigationLink>
+      <maml:navigationLink>
+        <maml:linkText>Unlock-PasskeyAuthenticatorSession</maml:linkText>
+        <maml:uri></maml:uri>
+      </maml:navigationLink>
+      <maml:navigationLink>
+        <maml:linkText>Get-PasskeyAuthenticatorCapabilities</maml:linkText>
+        <maml:uri></maml:uri>
+      </maml:navigationLink>
+    </command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp">
+    <command:details>
+      <command:name>Clear-PasskeyAuthenticatorFingerprint</command:name>
+      <command:verb>Clear</command:verb>
+      <command:noun>PasskeyAuthenticatorFingerprint</command:noun>
+      <maml:description>
+        <maml:para>Removes all enrolled fingerprints from the selected authenticator.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Deletes every fingerprint template on the authenticator; individual fingerprints cannot be removed. This is destructive and requires confirmation unless `-Confirm:$false` is specified. The authenticator usually requires prior PIN authentication (see `Unlock-PasskeyAuthenticatorSession`). `-WhatIf` prevents dispatch to the authenticator.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem>
+        <maml:name>Clear-PasskeyAuthenticatorFingerprint</maml:name>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="1" aliases="none">
+          <maml:name>Session</maml:name>
+          <maml:description>
+            <maml:para>An existing authenticator session. If omitted, a session is opened automatically and closed after the command.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">AuthenticatorManagementSession</command:parameterValue>
+          <dev:type>
+            <maml:name>AuthenticatorManagementSession</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="cf">
+          <maml:name>Confirm</maml:name>
+          <maml:description>
+            <maml:para>Prompts you for confirmation before running the cmdlet.</maml:para>
+          </maml:description>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>False</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="wi">
+          <maml:name>WhatIf</maml:name>
+          <maml:description>
+            <maml:para>Shows what would happen if the cmdlet runs. The cmdlet is not run.</maml:para>
+          </maml:description>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>False</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="1" aliases="none">
+        <maml:name>Session</maml:name>
+        <maml:description>
+          <maml:para>An existing authenticator session. If omitted, a session is opened automatically and closed after the command.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">AuthenticatorManagementSession</command:parameterValue>
+        <dev:type>
+          <maml:name>AuthenticatorManagementSession</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="cf">
+        <maml:name>Confirm</maml:name>
+        <maml:description>
+          <maml:para>Prompts you for confirmation before running the cmdlet.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="wi">
+        <maml:name>WhatIf</maml:name>
+        <maml:description>
+          <maml:para>Shows what would happen if the cmdlet runs. The cmdlet is not run.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes />
+    <command:returnValues />
+    <maml:alertSet>
+      <maml:alert>
+        <maml:para>High-impact confirmation is enabled by default. Authenticate explicitly beforehand if required.</maml:para>
+      </maml:alert>
+    </maml:alertSet>
+    <command:examples>
+      <command:example>
+        <maml:title>-------------------------- EXAMPLE 1 --------------------------</maml:title>
+        <dev:code>Clear-PasskeyAuthenticatorFingerprint -Session $session</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks>
+      <maml:navigationLink>
+        <maml:linkText>Online Version:</maml:linkText>
+        <maml:uri>https://github.com/MichaelGrafnetter/webauthn-interop/tree/main/Documentation/PowerShell/Clear-PasskeyAuthenticatorFingerprint.md</maml:uri>
+      </maml:navigationLink>
+      <maml:navigationLink>
+        <maml:linkText>Add-PasskeyAuthenticatorFingerprint</maml:linkText>
+        <maml:uri></maml:uri>
+      </maml:navigationLink>
+      <maml:navigationLink>
+        <maml:linkText>Unlock-PasskeyAuthenticatorSession</maml:linkText>
+        <maml:uri></maml:uri>
       </maml:navigationLink>
     </command:relatedLinks>
   </command:command>
@@ -113,7 +332,7 @@
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>DSInternals.Win32.WebAuthn.AuthenticatorManagementCapabilities</maml:name>
+          <maml:name>DSInternals.Win32.WebAuthn.ManagementContext</maml:name>
         </dev:type>
         <maml:description>
           <maml:para></maml:para>
@@ -409,7 +628,7 @@
             <maml:name>TimeSpan</maml:name>
             <maml:uri />
           </dev:type>
-          <dev:defaultValue>(New-TimeSpan -Minutes 2)</dev:defaultValue>
+          <dev:defaultValue>(New-TimeSpan -Minutes 5)</dev:defaultValue>
         </command:parameter>
         <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="13" aliases="AuthenticatorType, CredentialHint, PublicKeyCredentialHint">
           <maml:name>Hint</maml:name>
@@ -660,7 +879,7 @@
           <maml:name>TimeSpan</maml:name>
           <maml:uri />
         </dev:type>
-        <dev:defaultValue>(New-TimeSpan -Minutes 2)</dev:defaultValue>
+        <dev:defaultValue>(New-TimeSpan -Minutes 5)</dev:defaultValue>
       </command:parameter>
       <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="4" aliases="none">
         <maml:name>UserDisplayName</maml:name>
@@ -796,7 +1015,7 @@
     </command:returnValues>
     <maml:alertSet>
       <maml:alert>
-        <maml:para>Aliases: `Get-PasskeyAuthenticator`, `GetPasskeyWindowsHelloAuthenticator`.</maml:para>
+        <maml:para>Aliases: `Get-PasskeyAuthenticator`, `Get-PasskeyWindowsHelloAuthenticator`.</maml:para>
       </maml:alert>
     </maml:alertSet>
     <command:examples>
@@ -816,7 +1035,7 @@
       </command:example>
       <command:example>
         <maml:title>-------------------------- EXAMPLE 3 --------------------------</maml:title>
-        <dev:code>Get-PasskeyPlatformAuthenticator | Format-Table -Prperty AuthenticatorName,Locked</dev:code>
+        <dev:code>Get-PasskeyPlatformAuthenticator | Format-Table -Property AuthenticatorName,Locked</dev:code>
         <dev:remarks>
           <maml:para>Lists authenticator names and lock status in a table.</maml:para>
         </dev:remarks>
@@ -847,15 +1066,31 @@
       </maml:description>
     </command:details>
     <maml:description>
-      <maml:para>Returns read-only credential records with the raw credential ID, relying-party ID, user name, and display name. Authentication is never performed implicitly.</maml:para>
+      <maml:para>Returns read-only credential records with the raw credential ID, relying-party ID, user name, and display name. When the authenticator and the Windows build report them, records also carry the user ID, COSE algorithm, large-blob key, and the resident-credential and credential-protection flags; otherwise these are empty.</maml:para>
+      <maml:para>Listing credentials requires PIN authentication. If the `-Session` parameter is omitted, a session is opened, unlocked through `Unlock-PasskeyAuthenticatorSession`, and closed after the command. An existing session is used as it is and must already be unlocked; the `-Pin` parameter cannot be combined with the `-Session` parameter.</maml:para>
     </maml:description>
     <command:syntax>
+      <command:syntaxItem>
+        <maml:name>Get-PasskeySecurityKey</maml:name>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>Pin</maml:name>
+          <maml:description>
+            <maml:para>The PIN used to unlock the automatically opened session, passed through to Unlock-PasskeyAuthenticatorSession. If omitted, the PIN is requested interactively.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">SecureString</command:parameterValue>
+          <dev:type>
+            <maml:name>SecureString</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
       <command:syntaxItem>
         <maml:name>Get-PasskeySecurityKey</maml:name>
         <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="1" aliases="none">
           <maml:name>Session</maml:name>
           <maml:description>
-            <maml:para>An existing authenticator session. If omitted, a session is opened automatically and closed after the command.</maml:para>
+            <maml:para>An existing, already unlocked authenticator session. If omitted, a session is opened and unlocked automatically and closed after the command.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">AuthenticatorManagementSession</command:parameterValue>
           <dev:type>
@@ -867,10 +1102,22 @@
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>Pin</maml:name>
+        <maml:description>
+          <maml:para>The PIN used to unlock the automatically opened session, passed through to Unlock-PasskeyAuthenticatorSession. If omitted, the PIN is requested interactively.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">SecureString</command:parameterValue>
+        <dev:type>
+          <maml:name>SecureString</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
       <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="1" aliases="none">
         <maml:name>Session</maml:name>
         <maml:description>
-          <maml:para>An existing authenticator session. If omitted, a session is opened automatically and closed after the command.</maml:para>
+          <maml:para>An existing, already unlocked authenticator session. If omitted, a session is opened and unlocked automatically and closed after the command.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="false">AuthenticatorManagementSession</command:parameterValue>
         <dev:type>
@@ -899,9 +1146,16 @@
     <command:examples>
       <command:example>
         <maml:title>-------------------------- EXAMPLE 1 --------------------------</maml:title>
+        <dev:code>Get-PasskeySecurityKey</dev:code>
+        <dev:remarks>
+          <maml:para>Selects a security key, prompts for its PIN, and lists its discoverable credentials.</maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>-------------------------- EXAMPLE 2 --------------------------</maml:title>
         <dev:code>Get-PasskeySecurityKey -Session $session</dev:code>
         <dev:remarks>
-          <maml:para></maml:para>
+          <maml:para>Lists the discoverable credentials using an existing, already unlocked session.</maml:para>
         </dev:remarks>
       </command:example>
     </command:examples>
@@ -916,6 +1170,10 @@
       </maml:navigationLink>
       <maml:navigationLink>
         <maml:linkText>Remove-PasskeySecurityKey</maml:linkText>
+        <maml:uri></maml:uri>
+      </maml:navigationLink>
+      <maml:navigationLink>
+        <maml:linkText>Unlock-PasskeyAuthenticatorSession</maml:linkText>
         <maml:uri></maml:uri>
       </maml:navigationLink>
     </command:relatedLinks>
@@ -1284,6 +1542,124 @@
   </command:command>
   <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp">
     <command:details>
+      <command:name>New-PasskeyAuthenticatorSession</command:name>
+      <command:verb>New</command:verb>
+      <command:noun>PasskeyAuthenticatorSession</command:noun>
+      <maml:description>
+        <maml:para>Selects an authenticator and creates a disposable management session.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Selects the authenticator once. A progress bar is displayed while Windows waits for the security key to be connected and touched; the selection is canceled when the timeout elapses. Opening a session does not authenticate or prompt for a PIN. Management requires WebAuthnApi.IsAuthenticatorManagementSupported and uses private Windows APIs which may break after Windows servicing. This command is also available under the `Open-PasskeyAuthenticatorSession` alias.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem>
+        <maml:name>New-PasskeyAuthenticatorSession</maml:name>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="1" aliases="none">
+          <maml:name>Transports</maml:name>
+          <maml:description>
+            <maml:para>Optional transport mask used during selection.</maml:para>
+          </maml:description>
+          <command:parameterValueGroup>
+            <command:parameterValue required="false" command:variableLength="false">NoRestrictions</command:parameterValue>
+            <command:parameterValue required="false" command:variableLength="false">USB</command:parameterValue>
+            <command:parameterValue required="false" command:variableLength="false">NFC</command:parameterValue>
+            <command:parameterValue required="false" command:variableLength="false">BLE</command:parameterValue>
+            <command:parameterValue required="false" command:variableLength="false">Test</command:parameterValue>
+            <command:parameterValue required="false" command:variableLength="false">Internal</command:parameterValue>
+            <command:parameterValue required="false" command:variableLength="false">Hybrid</command:parameterValue>
+            <command:parameterValue required="false" command:variableLength="false">SmartCard</command:parameterValue>
+          </command:parameterValueGroup>
+          <command:parameterValue required="true" variableLength="false">AuthenticatorTransport</command:parameterValue>
+          <dev:type>
+            <maml:name>AuthenticatorTransport</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>Timeout</maml:name>
+          <maml:description>
+            <maml:para>Maximum time to wait for the security key to be selected by touch. The default is 60 seconds.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">TimeSpan</command:parameterValue>
+          <dev:type>
+            <maml:name>TimeSpan</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>[timespan]::FromSeconds(60)</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>Timeout</maml:name>
+        <maml:description>
+          <maml:para>Maximum time to wait for the security key to be selected by touch. The default is 60 seconds.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">TimeSpan</command:parameterValue>
+        <dev:type>
+          <maml:name>TimeSpan</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>[timespan]::FromSeconds(60)</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="1" aliases="none">
+        <maml:name>Transports</maml:name>
+        <maml:description>
+          <maml:para>Optional transport mask used during selection.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">AuthenticatorTransport</command:parameterValue>
+        <dev:type>
+          <maml:name>AuthenticatorTransport</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes />
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>DSInternals.Win32.WebAuthn.AuthenticatorManagementSession</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para></maml:para>
+        </maml:description>
+      </command:returnValue>
+    </command:returnValues>
+    <maml:alertSet>
+      <maml:alert>
+        <maml:para></maml:para>
+      </maml:alert>
+    </maml:alertSet>
+    <command:examples>
+      <command:example>
+        <maml:title>-------------------------- EXAMPLE 1 --------------------------</maml:title>
+        <dev:code>$session = New-PasskeyAuthenticatorSession
+try { Get-PasskeyAuthenticatorCapabilities -Session $session } finally { Remove-PasskeyAuthenticatorSession $session }</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks>
+      <maml:navigationLink>
+        <maml:linkText>Online Version:</maml:linkText>
+        <maml:uri>https://github.com/MichaelGrafnetter/webauthn-interop/tree/main/Documentation/PowerShell/New-PasskeyAuthenticatorSession.md</maml:uri>
+      </maml:navigationLink>
+      <maml:navigationLink>
+        <maml:linkText>Remove-PasskeyAuthenticatorSession</maml:linkText>
+        <maml:uri></maml:uri>
+      </maml:navigationLink>
+      <maml:navigationLink>
+        <maml:linkText>Get-PasskeyAuthenticatorCapabilities</maml:linkText>
+        <maml:uri></maml:uri>
+      </maml:navigationLink>
+    </command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp">
+    <command:details>
       <command:name>New-PasskeyRandomChallenge</command:name>
       <command:verb>New</command:verb>
       <command:noun>PasskeyRandomChallenge</command:noun>
@@ -1379,37 +1755,27 @@ Test-Passkey -RelyingPartyId 'login.microsoft.com' -Challenge $challenge</dev:co
   </command:command>
   <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp">
     <command:details>
-      <command:name>Open-PasskeyAuthenticatorSession</command:name>
-      <command:verb>Open</command:verb>
+      <command:name>Remove-PasskeyAuthenticatorSession</command:name>
+      <command:verb>Remove</command:verb>
       <command:noun>PasskeyAuthenticatorSession</command:noun>
       <maml:description>
-        <maml:para>Selects an authenticator and opens a disposable management session.</maml:para>
+        <maml:para>Disposes an authenticator management session.</maml:para>
       </maml:description>
     </command:details>
     <maml:description>
-      <maml:para>Selects the authenticator once. Opening a session does not authenticate or prompt for a PIN. Management requires WebAuthnApi.IsAuthenticatorManagementSupported and uses private Windows APIs which may break after Windows servicing.</maml:para>
+      <maml:para>Releases the selected authenticator session. Use `finally` to ensure the session is closed. Snapshot and credential data already returned by the session remains independent of the disposed native resources. This command is also available under the `Close-PasskeyAuthenticatorSession` alias.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
-        <maml:name>Open-PasskeyAuthenticatorSession</maml:name>
-        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="1" aliases="none">
-          <maml:name>Transports</maml:name>
+        <maml:name>Remove-PasskeyAuthenticatorSession</maml:name>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue)" position="1" aliases="none">
+          <maml:name>Session</maml:name>
           <maml:description>
-            <maml:para>Optional transport mask used during selection.</maml:para>
+            <maml:para>Session returned by `New-PasskeyAuthenticatorSession`.</maml:para>
           </maml:description>
-          <command:parameterValueGroup>
-            <command:parameterValue required="false" command:variableLength="false">NoRestrictions</command:parameterValue>
-            <command:parameterValue required="false" command:variableLength="false">USB</command:parameterValue>
-            <command:parameterValue required="false" command:variableLength="false">NFC</command:parameterValue>
-            <command:parameterValue required="false" command:variableLength="false">BLE</command:parameterValue>
-            <command:parameterValue required="false" command:variableLength="false">Test</command:parameterValue>
-            <command:parameterValue required="false" command:variableLength="false">Internal</command:parameterValue>
-            <command:parameterValue required="false" command:variableLength="false">Hybrid</command:parameterValue>
-            <command:parameterValue required="false" command:variableLength="false">SmartCard</command:parameterValue>
-          </command:parameterValueGroup>
-          <command:parameterValue required="true" variableLength="false">AuthenticatorTransport</command:parameterValue>
+          <command:parameterValue required="true" variableLength="false">AuthenticatorManagementSession</command:parameterValue>
           <dev:type>
-            <maml:name>AuthenticatorTransport</maml:name>
+            <maml:name>AuthenticatorManagementSession</maml:name>
             <maml:uri />
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
@@ -1417,30 +1783,21 @@ Test-Passkey -RelyingPartyId 'login.microsoft.com' -Challenge $challenge</dev:co
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="1" aliases="none">
-        <maml:name>Transports</maml:name>
+      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue)" position="1" aliases="none">
+        <maml:name>Session</maml:name>
         <maml:description>
-          <maml:para>Optional transport mask used during selection.</maml:para>
+          <maml:para>Session returned by `New-PasskeyAuthenticatorSession`.</maml:para>
         </maml:description>
-        <command:parameterValue required="true" variableLength="false">AuthenticatorTransport</command:parameterValue>
+        <command:parameterValue required="true" variableLength="false">AuthenticatorManagementSession</command:parameterValue>
         <dev:type>
-          <maml:name>AuthenticatorTransport</maml:name>
+          <maml:name>AuthenticatorManagementSession</maml:name>
           <maml:uri />
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
     </command:parameters>
     <command:inputTypes />
-    <command:returnValues>
-      <command:returnValue>
-        <dev:type>
-          <maml:name>DSInternals.Win32.WebAuthn.AuthenticatorManagementSession</maml:name>
-        </dev:type>
-        <maml:description>
-          <maml:para></maml:para>
-        </maml:description>
-      </command:returnValue>
-    </command:returnValues>
+    <command:returnValues />
     <maml:alertSet>
       <maml:alert>
         <maml:para></maml:para>
@@ -1449,8 +1806,7 @@ Test-Passkey -RelyingPartyId 'login.microsoft.com' -Challenge $challenge</dev:co
     <command:examples>
       <command:example>
         <maml:title>-------------------------- EXAMPLE 1 --------------------------</maml:title>
-        <dev:code>$session = Open-PasskeyAuthenticatorSession
-try { Get-PasskeyAuthenticatorCapabilities -Session $session } finally { Close-PasskeyAuthenticatorSession $session }</dev:code>
+        <dev:code>Remove-PasskeyAuthenticatorSession -Session $session</dev:code>
         <dev:remarks>
           <maml:para></maml:para>
         </dev:remarks>
@@ -1459,14 +1815,10 @@ try { Get-PasskeyAuthenticatorCapabilities -Session $session } finally { Close-P
     <command:relatedLinks>
       <maml:navigationLink>
         <maml:linkText>Online Version:</maml:linkText>
-        <maml:uri>https://github.com/MichaelGrafnetter/webauthn-interop/tree/main/Documentation/PowerShell/Open-PasskeyAuthenticatorSession.md</maml:uri>
+        <maml:uri>https://github.com/MichaelGrafnetter/webauthn-interop/tree/main/Documentation/PowerShell/Remove-PasskeyAuthenticatorSession.md</maml:uri>
       </maml:navigationLink>
       <maml:navigationLink>
-        <maml:linkText>Close-PasskeyAuthenticatorSession</maml:linkText>
-        <maml:uri></maml:uri>
-      </maml:navigationLink>
-      <maml:navigationLink>
-        <maml:linkText>Get-PasskeyAuthenticatorCapabilities</maml:linkText>
+        <maml:linkText>New-PasskeyAuthenticatorSession</maml:linkText>
         <maml:uri></maml:uri>
       </maml:navigationLink>
     </command:relatedLinks>
@@ -1862,6 +2214,157 @@ Remove-PasskeyWindowsHello -CredentialId $cred.CredentialId</dev:code>
   </command:command>
   <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp">
     <command:details>
+      <command:name>Reset-PasskeyAuthenticator</command:name>
+      <command:verb>Reset</command:verb>
+      <command:noun>PasskeyAuthenticator</command:noun>
+      <maml:description>
+        <maml:para>Factory-resets the selected authenticator.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Irreversibly erases all credentials, the PIN, and enrolled biometrics, returning the authenticator to its factory state. Most authenticators only accept a reset shortly after insertion, so you may be prompted to remove and reinsert the device. This is highly destructive and requires confirmation unless `-Confirm:$false` is specified. `-WhatIf` prevents dispatch to the authenticator. A progress bar is displayed while the authenticator waits for the touch that confirms the reset; the reset is canceled when the timeout elapses.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem>
+        <maml:name>Reset-PasskeyAuthenticator</maml:name>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="1" aliases="none">
+          <maml:name>Session</maml:name>
+          <maml:description>
+            <maml:para>An existing authenticator session. If omitted, a session is opened automatically and closed after the command.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">AuthenticatorManagementSession</command:parameterValue>
+          <dev:type>
+            <maml:name>AuthenticatorManagementSession</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>Timeout</maml:name>
+          <maml:description>
+            <maml:para>Maximum time to wait for the reset to be confirmed by touching the authenticator. The default is 60 seconds.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">TimeSpan</command:parameterValue>
+          <dev:type>
+            <maml:name>TimeSpan</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>[timespan]::FromSeconds(60)</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="cf">
+          <maml:name>Confirm</maml:name>
+          <maml:description>
+            <maml:para>Prompts you for confirmation before running the cmdlet.</maml:para>
+          </maml:description>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>False</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="wi">
+          <maml:name>WhatIf</maml:name>
+          <maml:description>
+            <maml:para>Shows what would happen if the cmdlet runs. The cmdlet is not run.</maml:para>
+          </maml:description>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>False</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="1" aliases="none">
+        <maml:name>Session</maml:name>
+        <maml:description>
+          <maml:para>An existing authenticator session. If omitted, a session is opened automatically and closed after the command.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">AuthenticatorManagementSession</command:parameterValue>
+        <dev:type>
+          <maml:name>AuthenticatorManagementSession</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
+        <maml:name>Timeout</maml:name>
+        <maml:description>
+          <maml:para>Maximum time to wait for the reset to be confirmed by touching the authenticator. The default is 60 seconds.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">TimeSpan</command:parameterValue>
+        <dev:type>
+          <maml:name>TimeSpan</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>[timespan]::FromSeconds(60)</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="cf">
+        <maml:name>Confirm</maml:name>
+        <maml:description>
+          <maml:para>Prompts you for confirmation before running the cmdlet.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="wi">
+        <maml:name>WhatIf</maml:name>
+        <maml:description>
+          <maml:para>Shows what would happen if the cmdlet runs. The cmdlet is not run.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes />
+    <command:returnValues />
+    <maml:alertSet>
+      <maml:alert>
+        <maml:para>High-impact confirmation is enabled by default. A reset cannot be undone; every passkey on the authenticator stops working with the relying parties it was registered for.</maml:para>
+      </maml:alert>
+    </maml:alertSet>
+    <command:examples>
+      <command:example>
+        <maml:title>-------------------------- EXAMPLE 1 --------------------------</maml:title>
+        <dev:code>Reset-PasskeyAuthenticator -Session $session</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>-------------------------- EXAMPLE 2 --------------------------</maml:title>
+        <dev:code>Reset-PasskeyAuthenticator -Session $session -WhatIf</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks>
+      <maml:navigationLink>
+        <maml:linkText>Online Version:</maml:linkText>
+        <maml:uri>https://github.com/MichaelGrafnetter/webauthn-interop/tree/main/Documentation/PowerShell/Reset-PasskeyAuthenticator.md</maml:uri>
+      </maml:navigationLink>
+      <maml:navigationLink>
+        <maml:linkText>Remove-PasskeySecurityKey</maml:linkText>
+        <maml:uri></maml:uri>
+      </maml:navigationLink>
+      <maml:navigationLink>
+        <maml:linkText>Clear-PasskeyAuthenticatorFingerprint</maml:linkText>
+        <maml:uri></maml:uri>
+      </maml:navigationLink>
+    </command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp">
+    <command:details>
       <command:name>Set-PasskeyAuthenticatorConfiguration</command:name>
       <command:verb>Set</command:verb>
       <command:noun>PasskeyAuthenticatorConfiguration</command:noun>
@@ -2036,7 +2539,7 @@ Remove-PasskeyWindowsHello -CredentialId $cred.CredentialId</dev:code>
     <command:returnValues />
     <maml:alertSet>
       <maml:alert>
-        <maml:para>These high-impact configuration changes require confirmation by default and may be irreversible.</maml:para>
+        <maml:para>These configuration changes may be irreversible. A progress bar is displayed if the authenticator waits for a touch.</maml:para>
       </maml:alert>
     </maml:alertSet>
     <command:examples />
@@ -2164,7 +2667,7 @@ Remove-PasskeyWindowsHello -CredentialId $cred.CredentialId</dev:code>
     <command:returnValues />
     <maml:alertSet>
       <maml:alert>
-        <maml:para>This destructive operation uses high-impact confirmation by default. Authenticate explicitly beforehand if required.</maml:para>
+        <maml:para>This destructive operation replaces the whole store. Authenticate explicitly beforehand if required.</maml:para>
       </maml:alert>
     </maml:alertSet>
     <command:examples />
@@ -2316,7 +2819,7 @@ Remove-PasskeyWindowsHello -CredentialId $cred.CredentialId</dev:code>
     <command:returnValues />
     <maml:alertSet>
       <maml:alert>
-        <maml:para>High-impact confirmation is enabled by default.</maml:para>
+        <maml:para>A rejected PIN is reported as an error. A progress bar is displayed if the authenticator waits for a touch.</maml:para>
       </maml:alert>
     </maml:alertSet>
     <command:examples />
@@ -2491,7 +2994,7 @@ Remove-PasskeyWindowsHello -CredentialId $cred.CredentialId</dev:code>
     <command:returnValues />
     <maml:alertSet>
       <maml:alert>
-        <maml:para>High-impact confirmation is enabled by default.</maml:para>
+        <maml:para>A progress bar is displayed if the authenticator waits for a touch.</maml:para>
       </maml:alert>
     </maml:alertSet>
     <command:examples />
@@ -2587,7 +3090,7 @@ Remove-PasskeyWindowsHello -CredentialId $cred.CredentialId</dev:code>
             <maml:name>TimeSpan</maml:name>
             <maml:uri />
           </dev:type>
-          <dev:defaultValue>(New-TimeSpan -Minutes 2)</dev:defaultValue>
+          <dev:defaultValue>(New-TimeSpan -Minutes 5)</dev:defaultValue>
         </command:parameter>
         <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="6" aliases="none">
           <maml:name>CredentialId</maml:name>
@@ -2715,7 +3218,7 @@ Remove-PasskeyWindowsHello -CredentialId $cred.CredentialId</dev:code>
           <maml:name>TimeSpan</maml:name>
           <maml:uri />
         </dev:type>
-        <dev:defaultValue>(New-TimeSpan -Minutes 2)</dev:defaultValue>
+        <dev:defaultValue>(New-TimeSpan -Minutes 5)</dev:defaultValue>
       </command:parameter>
       <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="3" aliases="none">
         <maml:name>UserVerification</maml:name>
@@ -2756,7 +3259,7 @@ Remove-PasskeyWindowsHello -CredentialId $cred.CredentialId</dev:code>
       </command:example>
       <command:example>
         <maml:title>-------------------------- EXAMPLE 2 --------------------------</maml:title>
-        <dev:code>$challenge = Get-PasskeyRandomChallenge -Length 32
+        <dev:code>$challenge = New-PasskeyRandomChallenge -Length 32
 Test-Passkey -RelyingPartyId 'login.microsoft.com' -Challenge $challenge</dev:code>
         <dev:remarks>
           <maml:para>Tests any passkey registered for login.microsoft.com with a specific challenge.</maml:para>
@@ -2946,7 +3449,10 @@ Test-PasskeyWindowsHelloForBusiness -Challenge $challenge</dev:code>
       </maml:description>
     </command:details>
     <maml:description>
-      <maml:para>Authentication is explicit; other commands never authenticate implicitly. Failed authentication can consume a PIN retry. The PIN must be supplied as `SecureString`; this command never prompts or caches the PIN. `-WhatIf` does not submit it.</maml:para>
+      <maml:para>Authentication is explicit; other commands never authenticate implicitly. Failed authentication consumes a PIN retry. The command never caches the PIN. `-WhatIf` neither prompts for the PIN nor submits it.</maml:para>
+      <maml:para>If the `-Session` parameter is omitted, a session is opened automatically and, once unlocked, returned to the caller, who must close it with `Remove-PasskeyAuthenticatorSession`. The session is closed automatically if authentication fails. Nothing is returned when an existing session is supplied.</maml:para>
+      <maml:para>If the PIN is supplied through the `-Pin` parameter, it is submitted exactly once and a rejected PIN is reported as an error.</maml:para>
+      <maml:para>If the `-Pin` parameter is omitted, the PIN is requested interactively. After an incorrect PIN, the prompt is repeated for as long as the authenticator accepts further attempts. Enter an empty PIN or press Ctrl+C to stop. Repeated incorrect PINs can temporarily or permanently block the authenticator.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -2954,7 +3460,7 @@ Test-PasskeyWindowsHelloForBusiness -Challenge $challenge</dev:code>
         <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="1" aliases="none">
           <maml:name>Session</maml:name>
           <maml:description>
-            <maml:para>An existing authenticator session. If omitted, a session is opened automatically and closed after the command.</maml:para>
+            <maml:para>An existing authenticator session. If omitted, a session is opened automatically and returned after it has been unlocked.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">AuthenticatorManagementSession</command:parameterValue>
           <dev:type>
@@ -2963,10 +3469,10 @@ Test-PasskeyWindowsHelloForBusiness -Challenge $challenge</dev:code>
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="False" position="2" aliases="none">
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="2" aliases="none">
           <maml:name>Pin</maml:name>
           <maml:description>
-            <maml:para>Caller-supplied PIN as a SecureString.</maml:para>
+            <maml:para>Caller-supplied PIN as a SecureString. If omitted, the PIN is requested interactively.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">SecureString</command:parameterValue>
           <dev:type>
@@ -3000,10 +3506,10 @@ Test-PasskeyWindowsHelloForBusiness -Challenge $challenge</dev:code>
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="False" position="2" aliases="none">
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="2" aliases="none">
         <maml:name>Pin</maml:name>
         <maml:description>
-          <maml:para>Caller-supplied PIN as a SecureString.</maml:para>
+          <maml:para>Caller-supplied PIN as a SecureString. If omitted, the PIN is requested interactively.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="false">SecureString</command:parameterValue>
         <dev:type>
@@ -3015,7 +3521,7 @@ Test-PasskeyWindowsHelloForBusiness -Challenge $challenge</dev:code>
       <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="1" aliases="none">
         <maml:name>Session</maml:name>
         <maml:description>
-          <maml:para>An existing authenticator session. If omitted, a session is opened automatically and closed after the command.</maml:para>
+          <maml:para>An existing authenticator session. If omitted, a session is opened automatically and returned after it has been unlocked.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="false">AuthenticatorManagementSession</command:parameterValue>
         <dev:type>
@@ -3050,18 +3556,42 @@ Test-PasskeyWindowsHelloForBusiness -Challenge $challenge</dev:code>
       </command:parameter>
     </command:parameters>
     <command:inputTypes />
-    <command:returnValues />
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>DSInternals.Win32.WebAuthn.AuthenticatorManagementSession</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para></maml:para>
+        </maml:description>
+      </command:returnValue>
+    </command:returnValues>
     <maml:alertSet>
       <maml:alert>
-        <maml:para>This is a high-impact operation and prompts for confirmation by default.</maml:para>
+        <maml:para></maml:para>
       </maml:alert>
     </maml:alertSet>
     <command:examples>
       <command:example>
         <maml:title>-------------------------- EXAMPLE 1 --------------------------</maml:title>
+        <dev:code>$session = Unlock-PasskeyAuthenticatorSession
+try { Get-PasskeySecurityKey -Session $session } finally { Remove-PasskeyAuthenticatorSession -Session $session }</dev:code>
+        <dev:remarks>
+          <maml:para>Selects a security key, prompts for its PIN, and returns the unlocked session.</maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>-------------------------- EXAMPLE 2 --------------------------</maml:title>
+        <dev:code>Unlock-PasskeyAuthenticatorSession -Session $session</dev:code>
+        <dev:remarks>
+          <maml:para>Prompts for the PIN of an existing session and repeats the prompt after an incorrect PIN.</maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>-------------------------- EXAMPLE 3 --------------------------</maml:title>
         <dev:code>Unlock-PasskeyAuthenticatorSession -Session $session -Pin (Read-Host 'PIN' -AsSecureString)</dev:code>
         <dev:remarks>
-          <maml:para></maml:para>
+          <maml:para>Submits a caller-supplied PIN exactly once.</maml:para>
         </dev:remarks>
       </command:example>
     </command:examples>
