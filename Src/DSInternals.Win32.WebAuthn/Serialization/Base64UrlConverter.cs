@@ -22,46 +22,42 @@ namespace DSInternals.Win32.WebAuthn
         /// <returns>Decoded binary value.</returns>
         public override byte[] Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
-            if (reader.HasValueSequence)
+            string input = reader.GetString()
+                ?? throw new JsonException("Expected a Base64Url string.");
+
+            try
             {
-                return FromBase64UrlString(reader.GetString());
+                return FromBase64UrlString(input);
             }
-            else
+            catch (FormatException)
             {
-                try
-                {
-                    return FromBase64UrlString(reader.ValueSpan);
-                }
-                catch (FormatException)
-                {
-                    // If we could not decode the string from base64 url, perhaps this is one of the weird MSFT
-                    // "formatted in Base64URL with a padding number suffix" strings.
+                // If we could not decode the string from base64 url, perhaps this is one of the weird MSFT
+                // "formatted in Base64URL with a padding number suffix" strings.
 
-                    // https://github.com/MichaelGrafnetter/webauthn-interop/issues/28#issuecomment-3529633518
+                // https://github.com/MichaelGrafnetter/webauthn-interop/issues/28#issuecomment-3529633518
 
-                    // Checking to see if the last character is a digit and if we removed it, would there be anything left
-                    if (reader.ValueSpan.Length > 1)
+                // Checking to see if the last character is a digit and if we removed it, would there be anything left
+                if (input.Length > 1)
+                {
+                    // Looking for last character to be 0, 1, or 2
+                    char lastChar = input[^1];
+
+                    if (char.IsDigit(lastChar))
                     {
-                        // Looking for last character to be 0, 1, or 2
-                        char lastChar = (char)reader.ValueSpan[^1];
+                        // If we removed the last character, calculate the padding required for the remaining string
+                        int potentialPaddingLength = (input.Length - 1) % 4;
 
-                        if (char.IsDigit(lastChar))
+                        // If the last character matches the padding length of the remaining string, this is very likely the case we are looking for
+                        if ((lastChar == '0' && potentialPaddingLength == 0) ||
+                            (lastChar == '1' && potentialPaddingLength == 3) ||
+                            (lastChar == '2' && potentialPaddingLength == 2))
                         {
-                            // If we removed the last character, calculate the padding required for the remaining string
-                            int potentialPaddingLength = (reader.ValueSpan.Length - 1) % 4;
-
-                            // If the last character matches the padding length of the remaining string, this is very likely the case we are looking for
-                            if ((lastChar == '0' && potentialPaddingLength == 0) ||
-                                (lastChar == '1' && potentialPaddingLength == 3) ||
-                                (lastChar == '2' && potentialPaddingLength == 2))
-                            {
-                                // Try again this time removing the last character
-                                return FromBase64UrlString(reader.ValueSpan[..^1]);
-                            }
+                            // Try again this time removing the last character
+                            return FromBase64UrlString(input[..^1]);
                         }
                     }
-                    throw;
                 }
+                throw;
             }
         }
 

@@ -37,6 +37,7 @@ public sealed class NameValueEvent : WebAuthnEvent
 ## Remarks
 
 <p>Sample event data:</p>
+
 <pre><code class="lang-csharp">&lt;EventData&gt;
   &lt;Data Name="Name"&gt;authenticationResponseJSON&lt;/Data&gt;
   &lt;Data Name="Value"&gt;{"authenticatorAttachment":"platform","clientExtensionResults":{},...}&lt;/Data&gt;

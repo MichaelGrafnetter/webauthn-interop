@@ -190,7 +190,7 @@ Aliases:
 
 Required: False
 Position: 12
-Default value: (New-TimeSpan -Minutes 2)
+Default value: (New-TimeSpan -Minutes 5)
 Accept pipeline input: False
 Accept wildcard characters: False
 ```

@@ -36,6 +36,7 @@ public sealed class IsUserVerifyingPlatformAuthenticatorAvailableEvent : WebAuth
 ## Remarks
 
 <p>Sample event data:</p>
+
 <pre><code class="lang-csharp">&lt;EventData&gt;
   &lt;Data Name="value"&gt;true&lt;/Data&gt;
   &lt;Data Name="Error"&gt;0x0&lt;/Data&gt;

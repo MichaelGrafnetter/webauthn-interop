@@ -74,14 +74,6 @@
         "resolved": "8.0.2",
         "contentHash": "mUBDZZRgZrSyFOsJ2qJJ9fXfqd/kXJwf3AiDoqLD9m6TjY5OO/vLNOb9fb4juC0487eq4hcGN/M2Rh/CKS7QYw=="
       },
-      "Microsoft.Extensions.Logging.Abstractions": {
-        "type": "Transitive",
-        "resolved": "10.0.0",
-        "contentHash": "FU/IfjDfwaMuKr414SSQNTIti/69bHEMb+QKrskRb26oVqpx3lNFXMjs/RC9ZUuhBhcwDM2BwOgoMw+PZ+beqQ==",
-        "dependencies": {
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.0"
-        }
-      },
       "Microsoft.IdentityModel.Abstractions": {
         "type": "Transitive",
         "resolved": "8.15.0",
@@ -166,19 +158,23 @@
       "dsinternals.win32.webauthn": {
         "type": "Project",
         "dependencies": {
+          "HidSharp": "[2.6.4, )",
           "Microsoft.Bcl.Memory": "[10.0.5, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.0, )",
           "Microsoft.Identity.Client": "[4.82.1, )",
           "Microsoft.NET.ILLink.Tasks": "[10.0.8, )",
           "NSec.Cryptography": "[25.4.0, )",
+          "PCSC": "[7.0.1, )",
+          "PCSC.Iso7816": "[7.0.1, )",
           "System.Diagnostics.EventLog": "[9.0.16, )",
-          "System.Formats.Cbor": "[10.0.8, )",
+          "System.Formats.Cbor": "[10.0.15, )",
           "System.IdentityModel.Tokens.Jwt": "[8.15.0, )"
         }
       },
       "dsinternals.win32.webauthn.adapter": {
         "type": "Project",
         "dependencies": {
-          "DSInternals.Win32.WebAuthn": "[3.2.0, )",
+          "DSInternals.Win32.WebAuthn": "[3.4.0, )",
           "Fido2.Models": "[4.0.1, )"
         }
       },
@@ -191,11 +187,26 @@
           "Microsoft.Bcl.Memory": "9.0.14"
         }
       },
+      "HidSharp": {
+        "type": "CentralTransitive",
+        "requested": "[2.6.4, )",
+        "resolved": "2.6.4",
+        "contentHash": "UcGvtnXFcatwHBXr+ei8GEXvg//wjGmDGQ6Xvb+7M4vHjURAhSLIJ+dSZv0BnAhQEpNlH8G4P7JxYnMH8Aph4g=="
+      },
       "Microsoft.Bcl.Memory": {
         "type": "CentralTransitive",
         "requested": "[10.0.5, )",
         "resolved": "10.0.5",
         "contentHash": "odTrIyDJPgqCKEo6sOOfMzh0TaPufY/SLHrrMkqGlxGWVc5NQbZD5h1fxf/Q+PrGnhct5VWmmfKREA4h6JtTng=="
+      },
+      "Microsoft.Extensions.Logging.Abstractions": {
+        "type": "CentralTransitive",
+        "requested": "[10.0.0, )",
+        "resolved": "10.0.0",
+        "contentHash": "FU/IfjDfwaMuKr414SSQNTIti/69bHEMb+QKrskRb26oVqpx3lNFXMjs/RC9ZUuhBhcwDM2BwOgoMw+PZ+beqQ==",
+        "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.0"
+        }
       },
       "Microsoft.Identity.Client": {
         "type": "CentralTransitive",
@@ -221,6 +232,21 @@
           "libsodium": "[1.0.20.1, 1.0.21)"
         }
       },
+      "PCSC": {
+        "type": "CentralTransitive",
+        "requested": "[7.0.1, )",
+        "resolved": "7.0.1",
+        "contentHash": "J7LdZ4ICGeFBpIQA2y2TrsUM0juWU3lvNUY6Em164F33hlLmsnnDmqVSa4fwp9sGCfKawRK3FkSFh7GYnXt7bA=="
+      },
+      "PCSC.Iso7816": {
+        "type": "CentralTransitive",
+        "requested": "[7.0.1, )",
+        "resolved": "7.0.1",
+        "contentHash": "woFy0SZbE9o0Lh8LpzEOM/I0wTEy9/3sMHBaYWQ8a59C/4a68LJp+eCGu/0ZZAbYBxF+OrRZGmwP2Ldl85FvJQ==",
+        "dependencies": {
+          "PCSC": "7.0.1"
+        }
+      },
       "System.Diagnostics.EventLog": {
         "type": "CentralTransitive",
         "requested": "[9.0.16, )",
@@ -229,9 +255,9 @@
       },
       "System.Formats.Cbor": {
         "type": "CentralTransitive",
-        "requested": "[10.0.8, )",
-        "resolved": "10.0.8",
-        "contentHash": "VYwNJuJrC1HhlT8QZH06UM8TcgPRzNZ1NRMO6Q041xbw0FN13i2LCdv+Hx9vfiXxfvnoEuLC5N5Nun4lY2I0YA=="
+        "requested": "[10.0.15, )",
+        "resolved": "10.0.15",
+        "contentHash": "8EBB814RXFnm/Klsuil8A6r+n6zvz4L/rQ1ROamxDZDt8lIjUl0tbSGlsYzea1jr/4V3Q6TNQbWfU/C8tjwPDQ=="
       },
       "System.IdentityModel.Tokens.Jwt": {
         "type": "CentralTransitive",

@@ -36,12 +36,14 @@ public sealed class CtapCommandErrorEvent : WebAuthnEvent
 ## Remarks
 
 <p>Sample event data:</p>
+
 <pre><code class="lang-csharp">&lt;EventData&gt;
   &lt;Data Name="Command"&gt;WebAuthN&lt;/Data&gt;
   &lt;Data Name="TransactionId"&gt;{aabbccdd-1234-5678-9abc-def012345678}&lt;/Data&gt;
   &lt;Data Name="Error"&gt;0x80090331&lt;/Data&gt;
   &lt;Data Name="Win32Error"&gt;0x80090331&lt;/Data&gt;
 &lt;/EventData&gt;</code></pre>
+
 <p>Known command names: MakeCredential, GetAssertion, GetAllPlatformCredentials,
 GetAuthenticatorList, GetPluginAuthenticatorList, CreateTicket, UpdatePluginAuthenticator,
 RemoveAllPluginAuthenticatorCredentials, WebAuthN, command.</p>

@@ -272,6 +272,125 @@
       </TableControl>
     </View>
 
+    <View>
+      <Name>DSInternals.Win32.WebAuthn.DiscoverableCredentialDetails.TableView</Name>
+      <ViewSelectedBy>
+        <TypeName>DSInternals.Win32.WebAuthn.DiscoverableCredentialDetails</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>CredentialId</Label><Width>42</Width></TableColumnHeader>
+          <TableColumnHeader><Label>RelyingPartyId</Label><Width>25</Width></TableColumnHeader>
+          <TableColumnHeader><Label>UserName</Label><Width>22</Width></TableColumnHeader>
+          <TableColumnHeader><Label>UserDisplayName</Label></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <TableColumnItems>
+              <TableColumnItem><ScriptBlock>[System.Buffers.Text.Base64Url]::EncodeToString($PSItem.CredentialId)</ScriptBlock></TableColumnItem>
+              <TableColumnItem><PropertyName>RelyingPartyId</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>UserName</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>UserDisplayName</PropertyName></TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
+
+    <View>
+      <Name>DSInternals.Win32.WebAuthn.DiscoverableCredentialDetails.ListView</Name>
+      <ViewSelectedBy>
+        <TypeName>DSInternals.Win32.WebAuthn.DiscoverableCredentialDetails</TypeName>
+      </ViewSelectedBy>
+      <ListControl>
+        <ListEntries>
+          <ListEntry><ListItems>
+            <ListItem><Label>CredentialId</Label><ScriptBlock>[System.Buffers.Text.Base64Url]::EncodeToString($PSItem.CredentialId)</ScriptBlock></ListItem>
+            <ListItem><PropertyName>RelyingPartyId</PropertyName></ListItem>
+            <ListItem><PropertyName>UserName</PropertyName></ListItem>
+            <ListItem><PropertyName>UserDisplayName</PropertyName></ListItem>
+            <ListItem><Label>UserId</Label><ScriptBlock>if ($null -ne $PSItem.UserId) { [System.Buffers.Text.Base64Url]::EncodeToString($PSItem.UserId) }</ScriptBlock></ListItem>
+            <ListItem><PropertyName>CoseAlgorithm</PropertyName></ListItem>
+            <ListItem><PropertyName>CoseAlgorithmName</PropertyName></ListItem>
+            <ListItem><PropertyName>IsResidentCredential</PropertyName></ListItem>
+            <ListItem><PropertyName>IsCredentialProtectionOptional</PropertyName></ListItem>
+            <ListItem><Label>LargeBlobKey</Label><ScriptBlock>if ($null -ne $PSItem.LargeBlobKey) { [System.Buffers.Text.Base64Url]::EncodeToString($PSItem.LargeBlobKey) }</ScriptBlock></ListItem>
+          </ListItems></ListEntry>
+        </ListEntries>
+      </ListControl>
+    </View>
+
+    <View>
+      <Name>DSInternals.Win32.WebAuthn.FingerprintEnrollmentResult.TableView</Name>
+      <ViewSelectedBy>
+        <TypeName>DSInternals.Win32.WebAuthn.FingerprintEnrollmentResult</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>LastSampleStatus</Label><Width>26</Width></TableColumnHeader>
+          <TableColumnHeader><Label>RemainingSamples</Label><Width>18</Width></TableColumnHeader>
+          <TableColumnHeader><Label>IsComplete</Label><Width>12</Width></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <TableColumnItems>
+              <TableColumnItem><PropertyName>LastSampleStatus</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>RemainingSamples</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>IsComplete</PropertyName></TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
+
+    <View>
+      <Name>DSInternals.Win32.WebAuthn.ManagementContext.ListView</Name>
+      <ViewSelectedBy>
+        <TypeName>DSInternals.Win32.WebAuthn.ManagementContext</TypeName>
+      </ViewSelectedBy>
+      <ListControl>
+        <ListEntries>
+          <ListEntry><ListItems>
+            <ListItem><PropertyName>ProviderType</PropertyName></ListItem>
+            <ListItem><PropertyName>ProviderName</PropertyName></ListItem>
+            <ListItem><PropertyName>DevicePath</PropertyName></ListItem>
+            <ListItem><PropertyName>TransactionId</PropertyName></ListItem>
+            <ListItem><PropertyName>Transport</PropertyName></ListItem>
+            <ListItem><PropertyName>PinState</PropertyName></ListItem>
+            <ListItem><PropertyName>PinRetries</PropertyName></ListItem>
+            <ListItem><PropertyName>FingerprintState</PropertyName></ListItem>
+            <ListItem><PropertyName>FingerprintKind</PropertyName></ListItem>
+            <ListItem><PropertyName>MaximumFingerprintCaptureSamples</PropertyName></ListItem>
+            <ListItem><PropertyName>CredentialManagementState</PropertyName></ListItem>
+            <ListItem><PropertyName>PinPolicy</PropertyName></ListItem>
+            <ListItem><PropertyName>MaximumMessageSize</PropertyName></ListItem>
+            <ListItem><PropertyName>RemainingDiscoverableCredentials</PropertyName></ListItem>
+          </ListItems></ListEntry>
+        </ListEntries>
+      </ListControl>
+    </View>
+
+    <View>
+      <Name>DSInternals.Win32.WebAuthn.AuthenticatorPinPolicy.ListView</Name>
+      <ViewSelectedBy>
+        <TypeName>DSInternals.Win32.WebAuthn.AuthenticatorPinPolicy</TypeName>
+      </ViewSelectedBy>
+      <ListControl>
+        <ListEntries>
+          <ListEntry><ListItems>
+            <ListItem><PropertyName>MinimumPinLength</PropertyName></ListItem>
+            <ListItem><PropertyName>ForcePinChangeRequired</PropertyName></ListItem>
+            <ListItem><PropertyName>AuthenticatorConfigSupported</PropertyName></ListItem>
+            <ListItem><PropertyName>SetMinPinLengthSupported</PropertyName></ListItem>
+            <ListItem><PropertyName>MaximumRpIds</PropertyName></ListItem>
+            <ListItem><PropertyName>EnterpriseAttestationEnabled</PropertyName></ListItem>
+            <ListItem><PropertyName>AlwaysUvEnabled</PropertyName></ListItem>
+            <ListItem><PropertyName>MaximumLargeBlobBytes</PropertyName></ListItem>
+          </ListItems></ListEntry>
+        </ListEntries>
+      </ListControl>
+    </View>
+
     <!-- Get-OktaPasskeyRegistrationOptions List View (Default) -->
     <View>
       <Name>DSInternals.Win32.WebAuthn.Okta.OktaWebauthnCredentialCreationOptions.ListView</Name>

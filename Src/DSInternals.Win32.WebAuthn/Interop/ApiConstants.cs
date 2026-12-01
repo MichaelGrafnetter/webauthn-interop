@@ -198,6 +198,30 @@ namespace DSInternals.Win32.WebAuthn.Interop
         /// </summary>
         public const string MediationRequired = "required";
 
+        /// <summary>The name of the built-in USB HID (CTAPHID) authenticator provider.</summary>
+        public const string ProviderNameCtapHid = "MicrosoftCtapHidProvider";
+
+        /// <summary>The name of the built-in NFC authenticator provider.</summary>
+        public const string ProviderNameCtapNfc = "MicrosoftCtapNfcProvider";
+
+        /// <summary>The name of the built-in Bluetooth Low Energy authenticator provider.</summary>
+        public const string ProviderNameCtapBle = "MicrosoftCtapBleProvider";
+
+        /// <summary>The name of the built-in hybrid (cross-device / QR) authenticator provider.</summary>
+        public const string ProviderNameCtapHybrid = "MicrosoftCtapHybridProvider";
+
+        /// <summary>The name of the third-party plugin authenticator provider.</summary>
+        public const string ProviderNameCtapPlugin = "MicrosoftCtapPluginProvider";
+
+        /// <summary>The name of the test authenticator provider.</summary>
+        public const string ProviderNameCtapTest = "MicrosoftCtapTestProvider";
+
+        /// <summary>The name of the platform (Windows Hello) authenticator provider.</summary>
+        public const string ProviderNamePlatform = "MicrosoftPlatformProvider";
+
+        /// <summary>The name of the WebAuthn authenticator provider.</summary>
+        public const string ProviderNameWebAuthN = "MicrosoftWebAuthNProvider";
+
         /// <summary>
         /// The AAGUID of the KeePassXC authenticator.
         /// </summary>

@@ -26,7 +26,7 @@ CompanyName = 'DSInternals'
 Copyright = 'Copyright (c) 2021-2026 Michael Grafnetter. All rights reserved.'
 
 # Description of the functionality provided by this module
-Description = 'Allows administrative registration of passkeys (i.e. FIDO2 security keys and Microsoft Authenticator mobile app) in Microsoft Entra ID (formerly Azure Active Directory) and Okta.'
+Description = 'Allows administrative registration of passkeys (i.e. FIDO2 security keys, Windows Hello, and Microsoft Authenticator mobile app) in Microsoft Entra ID (formerly Azure Active Directory) and Okta, and management of compatible platform and roaming authenticators.'
 
 # Minimum version of the PowerShell engine required by this module
 PowerShellVersion = '5.1'
@@ -66,6 +66,9 @@ RequiredAssemblies = if ($PSEdition -eq 'Core') {
         'net8.0-windows\Microsoft.IdentityModel.JsonWebTokens.dll',
         'net8.0-windows\Microsoft.Identity.Client.dll',
         'net8.0-windows\System.IdentityModel.Tokens.Jwt.dll',
+        'net8.0-windows\HidSharp.dll',
+        'net8.0-windows\PCSC.dll',
+        'net8.0-windows\PCSC.Iso7816.dll',
         'net8.0-windows\DSInternals.Win32.WebAuthn.dll'
     )
 }
@@ -93,6 +96,9 @@ else {
         'net48\Microsoft.IdentityModel.JsonWebTokens.dll',
         'net48\Microsoft.Identity.Client.dll',
         'net48\System.IdentityModel.Tokens.Jwt.dll',
+        'net48\HidSharp.dll',
+        'net48\PCSC.dll',
+        'net48\PCSC.Iso7816.dll',
         'net48\DSInternals.Win32.WebAuthn.dll'
     )
 }
@@ -120,11 +126,27 @@ FunctionsToExport = @(
     'Connect-Okta',
     'Disconnect-Okta',
     'Get-PasskeyAuthenticatorPlugin',
-    'Get-PasskeyAuthenticator',
+    'Get-PasskeyPlatformAuthenticator',
     'Get-PasskeyWindowsHello',
     'Remove-PasskeyWindowsHello',
     'New-PasskeyRandomChallenge',
-    'Get-PasskeyCreationOptions'
+    'Get-PasskeyCreationOptions',
+    'New-PasskeyAuthenticatorSession',
+    'Remove-PasskeyAuthenticatorSession',
+    'Unlock-PasskeyAuthenticatorSession',
+    'Get-PasskeySupportedTransport',
+    'Get-PasskeyAuthenticatorCapabilities',
+    'Get-PasskeyAuthenticatorPinPolicy',
+    'Get-PasskeySecurityKey',
+    'Remove-PasskeySecurityKey',
+    'Set-PasskeyAuthenticatorPin',
+    'Set-PasskeyAuthenticatorPinPolicy',
+    'Set-PasskeyAuthenticatorConfiguration',
+    'Get-PasskeyAuthenticatorLargeBlob',
+    'Set-PasskeyAuthenticatorLargeBlob',
+    'Add-PasskeyAuthenticatorFingerprint',
+    'Clear-PasskeyAuthenticatorFingerprint',
+    'Reset-PasskeyAuthenticator'
 )
 
 # Cmdlets to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no cmdlets to export.
@@ -134,7 +156,7 @@ CmdletsToExport = @()
 VariablesToExport = @()
 
 # Aliases to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no aliases to export.
-AliasesToExport = @('Get-EntraPasskeyRegistrationOptions','Get-PasskeyRegistrationOptions','Register-Passkey','Register-MgUserAuthenticationFido2Method')
+AliasesToExport = @('Get-EntraPasskeyRegistrationOptions','Get-PasskeyRegistrationOptions','Register-Passkey','Register-MgUserAuthenticationFido2Method','Get-PasskeyAuthenticator','Get-PasskeyWindowsHelloAuthenticator','Open-PasskeyAuthenticatorSession','Close-PasskeyAuthenticatorSession')
 
 # DSC resources to export from this module
 # DscResourcesToExport = @()
@@ -154,6 +176,7 @@ FileList = @(
     'en-US/DSInternals.Passkeys.Entra.psm1-help.xml',
     'en-US/DSInternals.Passkeys.Okta.psm1-help.xml',
     'net48/DSInternals.Win32.WebAuthn.dll',
+    'net48/HidSharp.dll',
     'net48/Microsoft.Bcl.AsyncInterfaces.dll',
     'net48/Microsoft.Bcl.HashCode.dll',
     'net48/Microsoft.Bcl.Memory.dll',
@@ -164,6 +187,8 @@ FileList = @(
     'net48/Microsoft.IdentityModel.JsonWebTokens.dll',
     'net48/Microsoft.IdentityModel.Logging.dll',
     'net48/Microsoft.IdentityModel.Tokens.dll',
+    'net48/PCSC.dll',
+    'net48/PCSC.Iso7816.dll',
     'net48/System.Buffers.dll',
     'net48/System.Diagnostics.DiagnosticSource.dll',
     'net48/System.Formats.Asn1.dll',
@@ -177,6 +202,7 @@ FileList = @(
     'net48/System.Text.Json.dll',
     'net48/System.Threading.Tasks.Extensions.dll',
     'net8.0-windows/DSInternals.Win32.WebAuthn.dll',
+    'net8.0-windows/HidSharp.dll',
     'net8.0-windows/Microsoft.Bcl.Memory.dll',
     'net8.0-windows/Microsoft.Extensions.DependencyInjection.Abstractions.dll',
     'net8.0-windows/Microsoft.Extensions.Logging.Abstractions.dll',
@@ -186,6 +212,8 @@ FileList = @(
     'net8.0-windows/Microsoft.IdentityModel.Logging.dll',
     'net8.0-windows/Microsoft.IdentityModel.Tokens.dll',
     'net8.0-windows/NSec.Cryptography.dll',
+    'net8.0-windows/PCSC.dll',
+    'net8.0-windows/PCSC.Iso7816.dll',
     'net8.0-windows/System.Diagnostics.EventLog.dll',
     'net8.0-windows/System.Formats.Cbor.dll',
     'net8.0-windows/System.IdentityModel.Tokens.Jwt.dll'
@@ -235,4 +263,3 @@ PrivateData = @{
 # DefaultCommandPrefix = ''
 
 }
-

@@ -36,6 +36,7 @@ public sealed class DeviceInfoEvent : WebAuthnEvent
 ## Remarks
 
 <p>Sample event data:</p>
+
 <pre><code class="lang-csharp">&lt;EventData&gt;
   &lt;Data Name="TransactionId"&gt;{5ec89aa0-49a3-46f5-a486-b77df0a7555e}&lt;/Data&gt;
   &lt;Data Name="ProviderName"&gt;MicrosoftPlatformProvider&lt;/Data&gt;
