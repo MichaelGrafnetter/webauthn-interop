@@ -54,6 +54,8 @@ namespace DSInternals.Win32.WebAuthn
             AuthenticatorTransport transports = AuthenticatorTransport.NoRestrictions,
             CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (!WebAuthnApi.IsAuthenticatorManagementSupported)
             {
                 throw new NotSupportedException("Authenticator management is not supported on this OS.");
