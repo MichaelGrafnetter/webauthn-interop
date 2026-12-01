@@ -66,6 +66,9 @@ RequiredAssemblies = if ($PSEdition -eq 'Core') {
         'net8.0-windows\Microsoft.IdentityModel.JsonWebTokens.dll',
         'net8.0-windows\Microsoft.Identity.Client.dll',
         'net8.0-windows\System.IdentityModel.Tokens.Jwt.dll',
+        'net8.0-windows\HidSharp.dll',
+        'net8.0-windows\PCSC.dll',
+        'net8.0-windows\PCSC.Iso7816.dll',
         'net8.0-windows\DSInternals.Win32.WebAuthn.dll'
     )
 }
@@ -93,6 +96,9 @@ else {
         'net48\Microsoft.IdentityModel.JsonWebTokens.dll',
         'net48\Microsoft.Identity.Client.dll',
         'net48\System.IdentityModel.Tokens.Jwt.dll',
+        'net48\HidSharp.dll',
+        'net48\PCSC.dll',
+        'net48\PCSC.Iso7816.dll',
         'net48\DSInternals.Win32.WebAuthn.dll'
     )
 }
@@ -170,6 +176,7 @@ FileList = @(
     'en-US/DSInternals.Passkeys.Entra.psm1-help.xml',
     'en-US/DSInternals.Passkeys.Okta.psm1-help.xml',
     'net48/DSInternals.Win32.WebAuthn.dll',
+    'net48/HidSharp.dll',
     'net48/Microsoft.Bcl.AsyncInterfaces.dll',
     'net48/Microsoft.Bcl.HashCode.dll',
     'net48/Microsoft.Bcl.Memory.dll',
@@ -180,6 +187,8 @@ FileList = @(
     'net48/Microsoft.IdentityModel.JsonWebTokens.dll',
     'net48/Microsoft.IdentityModel.Logging.dll',
     'net48/Microsoft.IdentityModel.Tokens.dll',
+    'net48/PCSC.dll',
+    'net48/PCSC.Iso7816.dll',
     'net48/System.Buffers.dll',
     'net48/System.Diagnostics.DiagnosticSource.dll',
     'net48/System.Formats.Asn1.dll',
@@ -193,6 +202,7 @@ FileList = @(
     'net48/System.Text.Json.dll',
     'net48/System.Threading.Tasks.Extensions.dll',
     'net8.0-windows/DSInternals.Win32.WebAuthn.dll',
+    'net8.0-windows/HidSharp.dll',
     'net8.0-windows/Microsoft.Bcl.Memory.dll',
     'net8.0-windows/Microsoft.Extensions.DependencyInjection.Abstractions.dll',
     'net8.0-windows/Microsoft.Extensions.Logging.Abstractions.dll',
@@ -202,6 +212,8 @@ FileList = @(
     'net8.0-windows/Microsoft.IdentityModel.Logging.dll',
     'net8.0-windows/Microsoft.IdentityModel.Tokens.dll',
     'net8.0-windows/NSec.Cryptography.dll',
+    'net8.0-windows/PCSC.dll',
+    'net8.0-windows/PCSC.Iso7816.dll',
     'net8.0-windows/System.Diagnostics.EventLog.dll',
     'net8.0-windows/System.Formats.Cbor.dll',
     'net8.0-windows/System.IdentityModel.Tokens.Jwt.dll'

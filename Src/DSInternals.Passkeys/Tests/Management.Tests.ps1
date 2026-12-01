@@ -44,6 +44,10 @@ Describe 'Automatic authenticator management sessions' {
                 @{ Name = 'Get-PasskeyAuthenticatorLargeBlob'; Parameters = @{} },
                 @{ Name = 'Set-PasskeyAuthenticatorLargeBlob'; Parameters = @{ Data = [byte[]]@(1); Confirm = $false } }
             )
+            # Context is a snapshot populated when a session is created, so these two commands have no
+            # fail-able session operation to inject after construction.
+            $script:failingOperations = $script:operations |
+                Where-Object Name -NotIn @('Get-PasskeyAuthenticatorCapabilities', 'Get-PasskeyAuthenticatorPinPolicy')
         }
 
         AfterAll {
@@ -64,11 +68,9 @@ Describe 'Automatic authenticator management sessions' {
                     if ($this.Fail) { throw 'Synthetic management failure.' }
                 }
             }
-            # The context snapshot is now a property; reading it counts as one management call and honors Fail, exactly
-            # as the former GetCapabilities()/GetPinPolicy() methods did.
+            # The context snapshot is now a property; reading it counts as one management call.
             $script:session | Add-Member -MemberType ScriptProperty -Name Context -Force -Value {
                 $this.Calls++
-                if ($this.Fail) { throw 'Synthetic management failure.' }
                 [PSCustomObject]@{
                     PinRetries                       = [uint32] 5
                     MaximumFingerprintCaptureSamples = [uint32] 3
@@ -163,17 +165,17 @@ Describe 'Automatic authenticator management sessions' {
 
         It 'closes owned sessions when operations fail' {
             $script:session.Fail = $true
-            foreach ($operation in $script:operations) {
+            foreach ($operation in $script:failingOperations) {
                 $parameters = $operation.Parameters
                 $owned = if ($operation.ContainsKey('OwnedParameters')) { $operation.OwnedParameters } else { @{} }
                 { & $operation.Name @parameters @owned } | Should -Throw '*Synthetic management failure*'
             }
-            Should -Invoke Remove-PasskeyAuthenticatorSession -Times 10 -Exactly
+            Should -Invoke Remove-PasskeyAuthenticatorSession -Times 8 -Exactly
         }
 
         It 'does not close supplied sessions when operations fail' {
             $script:session.Fail = $true
-            foreach ($operation in $script:operations) {
+            foreach ($operation in $script:failingOperations) {
                 $parameters = $operation.Parameters
                 { & $operation.Name -Session $script:session @parameters } | Should -Throw
             }

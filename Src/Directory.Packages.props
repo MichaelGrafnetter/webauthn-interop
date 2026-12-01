@@ -31,6 +31,7 @@
     <PackageVersion Include="System.Formats.Cbor" Version="10.0.15" />
     <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.15.0" />
     <PackageVersion Include="System.Security.Cryptography.Cng" Version="5.0.0" />
-    <PackageVersion Include="System.Text.Json" Version="10.0.3" />
+    <!-- Microsoft.Graph.Authentication bundles assembly version 10.0.0.0, so newer STJ packages conflict in Windows PowerShell 5.1. -->
+    <PackageVersion Include="System.Text.Json" Version="10.0.0" />
   </ItemGroup>
 </Project>
